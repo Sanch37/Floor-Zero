@@ -1,0 +1,29 @@
+# Local builds and distribution files
+bin/
+obj/
+release/
+*.dll
+*.exe
+*.pdb
+*.pck
+*.zip
+*.nupkg
+
+# Local design references, playtest data and Workshop state
+/design/
+/workshop/
+mod_id.txt
+uploaded_content.txt
+*.log
+*.tmp
+.env
+.env.*
+
+# Editors and operating systems
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+Thumbs.db
+.DS_Store

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>13</LangVersion>
+    <Version>1.0.0</Version>
+    <GameDir Condition="'$(GameDir)'==''">D:\Steam\steamapps\common\Slay the Spire 2</GameDir>
+    <GameAssemblies>$(GameDir)\data_sts2_windows_x86_64</GameAssemblies>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;release/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony" HintPath="$(GameAssemblies)\0Harmony.dll" Private="false"/>
+    <Reference Include="sts2" HintPath="$(GameAssemblies)\sts2.dll" Private="false"/>
+    <Reference Include="GodotSharp" HintPath="$(GameAssemblies)\GodotSharp.dll" Private="false"/>
+    <None Update="TrainingGround.json" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>
