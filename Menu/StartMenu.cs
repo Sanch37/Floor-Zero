@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
@@ -20,12 +22,17 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
     private readonly record struct TipStamp(long Modified, long Length, string? Language);
     private TipStamp? _tipStamp;
     private StartConfig _draft = null!;
+    private StartConfig? _original;
+    private StartEdits _edits;
     private readonly Button[] _tabs = new Button[4];
-    private readonly List<(string Name, string Search, Action Apply)> _choices = [];
-    private readonly List<Button> _rows = [];
-    private (Data Preset, string Summary)[]? _builds;
-    private (Data Preset, string Summary)[] SavedChoices =>
-        _builds ??= Builds().Select(data => (data, SummaryText(data))).ToArray();
+    private readonly record struct Choice(string Name, string Search, Action Apply, BuildRow? Saved = null);
+    private readonly List<Choice> _choices = [];
+    private readonly List<int> _filtered = [];
+    private readonly Dictionary<int, Button> _rows = [];
+    private BuildRow[]? _builds;
+    private CancellationTokenSource? _reader;
+    private const int RowHeight = 56, ListHeight = 365;
+    private ScrollContainer _scroll = null!;
     private Control _list = null!;
     private LineEdit _search = null!;
     private Label _hint = null!, _heading = null!, _empty = null!;
@@ -139,7 +146,9 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
     {
         PatchSetup.EnsureInput();
         DropTip();
-        _draft = StartConfig.Load(out var warning);
+        _draft = StartConfig.LoadForEdit(out var warning, out _original);
+        _edits = StartEdits.None;
+        if (warning != null && _original != null) warning = Lang.Text("未修改的缺失内容会保留。") + " " + warning;
         _active = this;
         var shade = new ColorRect { Name = "FloorZeroStart", Theme = ArenaStyle.CreateTheme(),
             Color = new Color("00070dc5"), MouseFilter = Control.MouseFilterEnum.Stop, MouseForcePassScrollEvents = false,
@@ -156,12 +165,13 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
             435, 91, 507, 48);
         _search.AddThemeStyleboxOverride("normal", Box("091923", "436573"));
         _search.AddThemeStyleboxOverride("focus", Box("091923", "e2be72"));
-        var scroll = Place(panel, new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true },
-            435, 155, 507, 365);
+        _scroll = Place(panel, new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true },
+            435, 155, 507, ListHeight);
         _list = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        scroll.AddChild(_list);
+        _scroll.AddChild(_list);
         _empty = Text(_list, Lang.Text("没有匹配的选项"), 10, 15, 450, 43, 21, Muted);
         _search.TextChanged += _ => Render();
+        _scroll.GetVScrollBar().ValueChanged += _ => RenderRows();
         for (int i = 0; i < 4; i++)
         {
             int tab = i, y = 152 + i * 92;
@@ -169,15 +179,18 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
             _tabs[i] = Choose(panel, "", 106, y, 293, 56, () => SelectTab(tab));
         }
         _hint = Text(panel, warning ?? Lang.Text("选择构筑会同步角色。对手和难度可单独设置。"), 42, 523, 894, 46, 19, Muted);
+        _hint.MouseFilter = Control.MouseFilterEnum.Pass;
+        _hint.MouseEntered += () => _hint.TooltipText = _hint.Text;
         Choose(panel, Lang.Text("恢复默认"), 40, 580, 172, 54, () =>
         {
-            _draft = StartConfig.Default();
+            _draft = StartConfig.Default(forMenu: true);
+            _edits = StartEdits.All;
             SelectTab(0);
             _hint.Text = Lang.Text("已恢复默认选项，点击「保存设置」后生效。");
         });
         Choose(panel, Lang.Text("训练设置"), 221, 580, 177, 54, SettingsWindow.Open);
         Choose(panel, Lang.Text("取消"), 578, 580, 160, 54, Close);
-        Choose(panel, Lang.Text("保存设置"), 744, 580, 198, 54, () => { _draft.Store(); Close(); }, true);
+        Choose(panel, Lang.Text("保存设置"), 744, 580, 198, 54, () => { _draft.Store(_original, _edits); Close(); }, true);
         shade.Resized += () => Center(panel, shade.Size);
         Center(panel, shade.Size);
         SelectTab(0);
@@ -195,11 +208,16 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         _modal = null;
         if (GodotObject.IsInstanceValid(_dialog)) { _dialog!.Hide(); _dialog.QueueFree(); }
         _dialog = null;
+        _reader?.Cancel();
+        _reader = null;
         _choices.Clear();
+        _filtered.Clear();
         _rows.Clear();
         _builds = null;
+        _original = null;
         Array.Clear(_tabs);
         _draft = null!;
+        _scroll = null!;
         _search = null!;
         _list = null!;
         _heading = _hint = _empty = null!;
@@ -216,16 +234,68 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         }
     }
 
-    private void SelectTab(int tab)
+    private async Task ReadChoices()
+    {
+        using var reader = new CancellationTokenSource();
+        _reader = reader;
+        BuildRow[] rows;
+        Exception? failure = null;
+        try
+        {
+            rows = await ReadBuildIndex(reader.Token);
+        }
+        catch (OperationCanceledException) when (reader.IsCancellationRequested) { return; }
+        catch (Exception e)
+        {
+            rows = [];
+            failure = e;
+        }
+        if (_reader != reader) return;
+        _reader = null;
+        if (_active != this || !GodotObject.IsInstanceValid(_dialog)) return;
+        _builds = rows;
+        if (failure != null) Plugin.Log.Warn("无法列出训练预设 " + failure.Message);
+        if (_tab is not (2 or 3)) return;
+        if (failure != null) _hint.Text = Lang.Text("无法列出训练预设");
+        SelectTab(_tab, keepQuery: true);
+    }
+
+    private void SelectTab(int tab, bool keepQuery = false)
+    {
+        // This continuation runs outside Choose's synchronous error handler.
+        // A failing third-party model must not leave an unobserved task or an
+        // actionable half-filled list while the user is editing other tabs.
+        try { PopulateTab(tab, keepQuery); }
+        catch (Exception e)
+        {
+            Plugin.Log.Warn("无法显示开场选项 " + e.Message);
+            _choices.Clear();
+            _empty.Text = _hint.Text = tab == 0 ? Lang.Text("角色列表加载失败，请查看游戏日志")
+                : Lang.Text("无法列出训练预设");
+            Render();
+        }
+    }
+
+    private void PopulateTab(int tab, bool keepQuery)
     {
         _tab = tab;
         _heading.Text = Lang.Text("选择") + Titles[tab];
         _choices.Clear();
+        if (!keepQuery) _search.Text = "";
+        bool reading = tab is 2 or 3 && _builds == null;
+        _empty.Text = reading ? Lang.Text("正在读取预设…") : Lang.Text("没有匹配的选项");
+        if (reading)
+        {
+            Refresh();
+            Render();
+            if (_reader == null) _ = ReadChoices();
+            return;
+        }
         switch (tab)
         {
             case 0:
                 foreach (var hero in Arena.Heroes)
-                    _choices.Add((NameOf(hero), hero.Id.Entry, () =>
+                    _choices.Add(new(NameOf(hero), hero.Id.Entry, () =>
                     {
                         if (_draft.Hero == hero.Id.Entry) return;
                         _draft = _draft with { Hero = hero.Id.Entry, Build = null };
@@ -235,43 +305,36 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
                 for (int i = Difficulty.Dread; i >= 0; i--)
                 {
                     int value = i;
-                    _choices.Add((Level(i), "A" + i, () => _draft = _draft with { Level = value, Dominions = null }));
+                    _choices.Add(new(Level(i), "A" + i, () => _draft = _draft with { Level = value, Dominions = null }));
                 }
                 break;
             case 2:
-                foreach (var (data, summary) in SavedChoices)
+                foreach (var row in _builds!)
                 {
-                    if (data.Lineup is not { Length: > 1 }) continue;
-                    _choices.Add((Lang.Text("编队　") + data.Name +
-                        (data.Lineup.Length > BattleRules.MaxPicks ? Lang.Fmt($"（前 {BattleRules.MaxPicks} 位）") : ""), summary, () =>
+                    if (row.Picks <= 1) continue;
+                    _choices.Add(new(Lang.Text("编队　") + row.Name +
+                        (row.Picks > BattleRules.MaxPicks ? Lang.Fmt($"（前 {BattleRules.MaxPicks} 位）") : ""), "", () =>
                     {
-                        var playable = ForBattle(data);
+                        var playable = ForBattle(row.Load());
                         _ = ResolveLineup(playable);
-                        _draft = _draft with { Enemies = playable.Lineup! };
-                    }));
+                        _draft = _draft with { Enemies = playable.Lineup ?? [playable.Enemy] };
+                    }, row));
                 }
                 foreach (var enemy in BattleRules.Monsters)
-                    _choices.Add((NameOf(enemy), enemy.Id.Entry, () => _draft = _draft with { Enemies = [enemy.Id.Entry] }));
+                    _choices.Add(new(NameOf(enemy), enemy.Id.Entry, () => _draft = _draft with { Enemies = [enemy.Id.Entry] }));
                 break;
             case 3:
-                _choices.Add((Lang.Text("初始构筑"), "", () => _draft = _draft with { Build = null }));
-                foreach (var (data, summary) in SavedChoices)
-                    _choices.Add((data.Name + "　·　" + summary, "", () =>
-                        _draft = _draft with { Build = data, Hero = OwnerOf(data).Id.Entry }));
-                _hint.Text = Lang.Text("这里可以选择「构筑对比」的 A、B 槽和「训练预设」保存的构筑。");
+                _choices.Add(new(Lang.Text("初始构筑"), "", () => _draft = _draft with { Build = null }));
+                foreach (var row in _builds!)
+                    _choices.Add(new(row.Name, "", () =>
+                    {
+                        var data = row.Load();
+                        _draft = _draft with { Build = data, Hero = OwnerOf(data).Id.Entry };
+                    }, row));
+                if (!keepQuery || _builds.Length > 0)
+                    _hint.Text = Lang.Text("这里可以选择「构筑对比」的 A、B 槽和「训练预设」保存的构筑。");
                 break;
         }
-        // A row is tied to a choice index for the duration of this tab.
-        // Search only changes visibility and order on screen.
-        for (int i = 0; i < _choices.Count; ++i)
-        {
-            int index = i;
-            if (i == _rows.Count)
-                _rows.Add(Choose(_list, "", 0, 0, 478, 50, () => ApplyChoice(index)));
-            _rows[i].Text = _rows[i].TooltipText = _choices[i].Name;
-        }
-        for (int i = _choices.Count; i < _rows.Count; ++i) _rows[i].Hide();
-        _search.Text = "";
         Refresh();
         Render();
     }
@@ -281,6 +344,13 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         if ((uint)index >= (uint)_choices.Count) return;
         string previous = _draft.Hero;
         _choices[index].Apply();
+        _edits |= _tab switch
+        {
+            1 => StartEdits.Level,
+            2 => StartEdits.Opponents,
+            0 when previous == _draft.Hero && _original?.Hero == previous => StartEdits.None,
+            _ => StartEdits.Build
+        };
         Refresh();
         _hint.Text = SelectionHint(_tab, previous != _draft.Hero, _tabs[_tab].Text);
     }
@@ -296,20 +366,56 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
 
     private void Render()
     {
-        int y = 0;
+        if (_active != this || _dialog == null) return;
+        foreach (var row in _rows.Values) { row.Hide(); row.QueueFree(); }
+        _rows.Clear();
+        _filtered.Clear();
         string query = _search.Text.Trim();
         for (int i = 0; i < _choices.Count; ++i)
         {
             var choice = _choices[i];
-            var row = _rows[i];
-            bool match = Matches(choice.Name, choice.Search, query);
-            row.Visible = match;
-            if (!match) continue;
-            row.Position = new Vector2(0, y);
-            y += 56;
+            if (query.Length == 0 || Matches(choice.Name, choice.Saved?.LocalSummary() ?? choice.Search, query))
+                _filtered.Add(i);
         }
-        _empty.Visible = y == 0;
-        _list.CustomMinimumSize = new Vector2(477, Math.Max(58, y));
-        _list.GetParent<ScrollContainer>().ScrollVertical = 0;
+        _empty.Visible = _filtered.Count == 0;
+        _list.CustomMinimumSize = new Vector2(477, Math.Max(58, _filtered.Count * RowHeight));
+        _scroll.ScrollVertical = 0;
+        RenderRows();
+    }
+
+    // Keep one focusable neighbor on either side for controller navigation.
+    // Existing buttons retain their actual choice and focus while scrolling.
+    private static (int First, int End) RowWindow(int count, int scroll)
+    {
+        int start = Math.Clamp(scroll, 0, Math.Max(0, count * RowHeight - ListHeight));
+        int end = (start + ListHeight + RowHeight - 1) / RowHeight;
+        return (Math.Max(0, start / RowHeight - 1), Math.Min(count, end + 1));
+    }
+
+    private void RenderRows()
+    {
+        if (_active != this || _dialog == null) return;
+        var (first, end) = RowWindow(_filtered.Count, _scroll.ScrollVertical);
+        if (_rows.Count == end - first && (_rows.Count == 0 || _rows.ContainsKey(first) && _rows.ContainsKey(end - 1))) return;
+        foreach (var position in _rows.Keys.ToArray())
+        {
+            if (position >= first && position < end) continue;
+            var row = _rows[position];
+            _rows.Remove(position);
+            row.Hide();
+            row.QueueFree();
+        }
+        for (int i = first; i < end; ++i)
+        {
+            if (_rows.ContainsKey(i)) continue;
+            int index = _filtered[i];
+            var choice = _choices[index];
+            var title = _tab == 3 && choice.Saved is { } saved
+                ? choice.Name + "　·　" + saved.LocalSummary() : choice.Name;
+            var row = Choose(_list, title, 0, i * RowHeight, 478, 50, () => ApplyChoice(index));
+            row.TooltipText = title;
+            _rows.Add(i, row);
+            _list.MoveChild(row, i - first + 1);
+        }
     }
 }

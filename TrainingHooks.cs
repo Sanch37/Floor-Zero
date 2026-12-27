@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
@@ -53,6 +54,35 @@ internal static class TrainingHooks
     [HarmonyPrefix, HarmonyPatch(typeof(SaveManager), nameof(SaveManager.UpdateProgressAfterCombatWon))]
     internal static bool VictoryProgress(CombatRoom combatRoom) =>
         !Arena.IsTrainingRoom(combatRoom) || Arena.IsCurrentRoom(combatRoom);
+
+    // The vanilla continuation after each of these awaits writes to the global
+    // combat manager (history, replay, events, and the current action queue).
+    // Return the original Task for ordinary rooms, even after a training visit.
+    [HarmonyPostfix, HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatEnd))]
+    internal static void CombatEnding(CombatRoom room, ref Task __result) =>
+        GuardSettlement(room, ref __result);
+
+    [HarmonyPostfix, HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatVictory))]
+    internal static void CombatVictory(CombatRoom room, ref Task __result) =>
+        GuardSettlement(room, ref __result);
+
+    private static void GuardSettlement(CombatRoom room, ref Task task)
+    {
+        if (!Arena.IsTrainingRoom(room) || (task.IsCompleted && Arena.IsCurrentRoom(room))) return;
+        task = FinishInRoom(room, task);
+    }
+
+    private static async Task FinishInRoom(CombatRoom room, Task task)
+    {
+        // Observe even a late failure, without forwarding a stale listener's
+        // exception to the next run. Live room errors retain their normal path.
+        try { await task; }
+        catch (Exception e) when (!Arena.IsCurrentRoom(room))
+        {
+            throw new OperationCanceledException("Training room closed", e);
+        }
+        if (!Arena.IsCurrentRoom(room)) throw new OperationCanceledException("Training room closed");
+    }
 
     [HarmonyPrefix, HarmonyPatch(typeof(RunHistorySaveManager), nameof(RunHistorySaveManager.SaveHistory))]
     internal static bool History() => !Arena.Active;

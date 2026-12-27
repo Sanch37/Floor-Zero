@@ -18,6 +18,16 @@ internal static partial class Program
     private static void OpeningChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var visible = mod.GetType("TrainingGround.StartMenu", true)!.GetMethod("RowWindow", flags)!;
+        (int First, int End) Window(int count, int offset) =>
+            ((int, int))visible.Invoke(null, [count, offset])!;
+        Check(Window(0, 0) == (0, 0) && Window(3, 10000) == (0, 3),
+            "a filtered start list forgets the old scroll offset");
+        var middle = Window(1000, 5600);
+        var last = Window(1000, int.MaxValue);
+        Check(middle.First == 99 && middle.End >= 108 && middle.End - middle.First <= 10 &&
+            last.End == 1000 && last.First >= 990,
+            "a long start list exposes a bounded viewport with off-screen controller neighbors");
         var order = mod.GetType("TrainingGround.OpeningOrder", true)!;
         var arena = mod.GetType("TrainingGround.Arena", true)!;
         var snapshot = mod.GetType("TrainingGround.OpeningSnapshot", true)!;

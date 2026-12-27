@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -66,11 +67,17 @@ internal static partial class Presets
 
     // Older presets only have Enemy. The ordered picks include repeats, and
     // omit dependent monsters because the game creates those on each start.
-    internal static MonsterModel[] ResolveLineup(Data data)
+    private static string[] LineupIds(Data data)
     {
         var ids = data.Lineup ?? [data.Enemy];
         if (ids.Length > BattleRules.MaxPicks) throw new InvalidDataException(BattleRules.LineupLimit);
         if (ids.Length == 0 || ids[0] != data.Enemy) throw new InvalidDataException(Lang.Text("编队首位与预设不符"));
+        return ids;
+    }
+
+    internal static MonsterModel[] ResolveLineup(Data data)
+    {
+        var ids = LineupIds(data);
         var available = BattleRules.Monsters.ToDictionary(m => m.Id.Entry, StringComparer.Ordinal);
         return ids.Select(id => !string.IsNullOrEmpty(id) && available.TryGetValue(id, out var monster)
             ? monster : throw Missing(Lang.Text("怪物"), id)).ToArray();
@@ -78,6 +85,12 @@ internal static partial class Presets
 
     private static string OpponentName(MonsterModel enemy, int count) =>
         count > 1 ? Lang.Fmt($"自由编队 ×{count}") : SelectionUi.NameOf(enemy);
+
+    private static string FormatSummary(CharacterModel hero, MonsterModel enemy, int picks, int difficulty, int cards)
+    {
+        string level = difficulty == Difficulty.Dread ? Lang.Text("恐惧") : $"A{difficulty}";
+        return Lang.Fmt($"{SelectionUi.NameOf(hero)}  ·  {OpponentName(enemy, picks)}  ·  {level}  ·  {cards} 张牌");
+    }
 
     // Derive browser text from the saved IDs in the current language. An old
     // summary remains useful if a content mod is no longer installed.
@@ -88,8 +101,7 @@ internal static partial class Presets
             var saved = data.Inventory.Deserialize(JsonSerializationUtility.GetTypeInfo<SerializablePlayer>())!;
             var hero = Arena.Heroes.First(h => h.Id == saved.CharacterId);
             var enemy = BattleRules.Monsters.First(m => m.Id.Entry == data.Enemy);
-            string level = data.DifficultyIndex == Difficulty.Dread ? Lang.Text("恐惧") : $"A{data.DifficultyIndex}";
-            return Lang.Fmt($"{SelectionUi.NameOf(hero)}  ·  {OpponentName(enemy, data.Lineup?.Length ?? 1)}  ·  {level}  ·  {saved.Deck.Count} 张牌");
+            return FormatSummary(hero, enemy, data.Lineup?.Length ?? 1, data.DifficultyIndex, saved.Deck.Count);
         }
         catch { return data.Summary; }
     }
@@ -128,24 +140,42 @@ internal static partial class Presets
         return data;
     }
 
+    private static bool ValidId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= 256 && !id.Any(char.IsControl);
+
     private static InvalidDataException Missing(string kind, string? id)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.Length > 256 || id.Any(char.IsControl))
+        if (!ValidId(id))
             return new InvalidDataException(kind + Lang.Text(" ID 无效"));
         return new InvalidDataException(Lang.Fmt($"缺少{kind} {id}，请检查相关模组是否已启用"));
     }
 
-    // The game can silently substitute a deprecated model while rebuilding a
-    // player. Check the original IDs first so the user can find the missing mod.
-    private static void CheckItems(SerializablePlayer saved)
+    // Validate before constructing a player, since the game can substitute a
+    // deprecated model. Build-only operations ignore an unrelated saved battle.
+    private static CharacterModel CheckContents(SerializablePlayer saved, Data? encounter)
     {
         if (saved.Deck == null || saved.Relics == null || saved.Potions == null)
             throw new InvalidDataException(Lang.Text("缺少预设中的物品列表"));
-        static void Check<T>(ModelId? id, string kind) where T : AbstractModel
+        var missing = new HashSet<(string Kind, string Id)>();
+        void Note(string kind, string? id)
+        {
+            if (!ValidId(id)) throw Missing(kind, id);
+            missing.Add((kind, id!));
+        }
+        void Check<T>(ModelId? id, string kind) where T : AbstractModel
         {
             if (id == null || ModelDb.GetByIdOrNull<AbstractModel>(id) is not T)
-                throw Missing(kind, id?.Entry);
+                Note(kind, id?.Entry);
         }
+        if (encounter != null)
+        {
+            foreach (var id in LineupIds(encounter))
+                if (!BattleRules.Monsters.Any(m => m.Id.Entry == id)) Note(Lang.Text("怪物"), id);
+            if (encounter.Dominions is [var power] && !Difficulty.Choices.Any(c => c.Id == power))
+                Note(Lang.Text("支配"), power);
+        }
+        var hero = Arena.Heroes.FirstOrDefault(h => h.Id == saved.CharacterId);
+        if (hero == null) Note(Lang.Text("角色"), saved.CharacterId?.Entry);
         foreach (var card in saved.Deck)
         {
             Check<CardModel>(card?.Id, Lang.Text("卡牌"));
@@ -153,6 +183,16 @@ internal static partial class Presets
         }
         foreach (var relic in saved.Relics) Check<RelicModel>(relic?.Id, Lang.Text("遗物"));
         foreach (var potion in saved.Potions) Check<PotionModel>(potion?.Id, Lang.Text("药水"));
+        if (missing.Count == 0) return hero!;
+
+        // Keep logs and the one-line notification short. Only an explicit click
+        // copies the complete, deduplicated list. Never copy the original payload.
+        var first = missing.First();
+        var error = missing.Count == 1 ? Missing(first.Kind, first.Id) :
+            new InvalidDataException(Lang.Fmt($"缺少 {missing.Count} 项内容，首项为{first.Kind} {first.Id}"));
+        error.Data["MissingIds"] = string.Join("\n", missing.GroupBy(item => item.Kind)
+            .SelectMany(group => group.Select(item => item.Kind + "  " + item.Id)));
+        throw error;
     }
 
     internal static Player Decode(Data data) => DecodeInventory(data, false);
@@ -162,8 +202,7 @@ internal static partial class Presets
     {
         var saved = data.Inventory.Deserialize(JsonSerializationUtility.GetTypeInfo<SerializablePlayer>())
             ?? throw new InvalidDataException(Lang.Text("缺少角色配置"));
-        if (!Arena.Heroes.Any(h => h.Id == saved.CharacterId)) throw Missing(Lang.Text("角色"), saved.CharacterId?.Entry);
-        CheckItems(saved);
+        CheckContents(saved, useCurrentDifficulty ? null : data);
         saved.NetId = 1UL;
         saved.UnlockState = SaveManager.Instance.GenerateUnlockStateFromProgress().ToSerializable();
         var order = useCurrentDifficulty
@@ -206,7 +245,26 @@ internal static partial class Presets
         name.AddThemeStyleboxOverride("normal", Box("081420", "365365"));
         name.AddThemeStyleboxOverride("focus", Box("081420", "d3b574", 10, 2));
         var hint = Text(panel, Lang.Text("保存构筑、难度、编队、站位、手动设置的怪物生命与意图循环。"), 32, 148, 754, 40, 18, Muted);
-        ShowFullText(hint);
+        string? missingIds = null;
+        Button copyIds = null!;
+        copyIds = ActionButton(panel, Lang.Text("复制缺失清单"), 610, 148, 174, 40, () =>
+        {
+            if (missingIds == null) return;
+            DisplayServer.ClipboardSet(missingIds);
+            Status(Lang.Text("缺失清单已复制"));
+        });
+        copyIds.Hide();
+        hint.MouseFilter = Control.MouseFilterEnum.Pass;
+        hint.TooltipText = hint.Text;
+        void Status(string text, string? ids = null)
+        {
+            missingIds = ids;
+            copyIds.Visible = ids != null;
+            hint.Size = new Vector2(ids == null ? 754 : 568, 40);
+            hint.Text = text;
+            hint.TooltipText = ids == null ? text : string.Join("\n", ids.Split('\n', 13).Take(12));
+            copyIds.TooltipText = hint.TooltipText;
+        }
         var list = Place(panel, new Control(), 32, 194, 752, 398);
         int page = 0;
         Button prev = null!, next = null!;
@@ -230,14 +288,14 @@ internal static partial class Presets
 
         void Save()
         {
-            if (!Available() || p != Arena.Player) { hint.Text = Lang.Text("请等当前操作结束后再保存"); return; }
+            if (!Available() || p != Arena.Player) { Status(Lang.Text("请等当前操作结束后再保存")); return; }
             try
             {
                 var title = string.IsNullOrWhiteSpace(name.Text) ? name.PlaceholderText : name.Text.Trim();
                 var json = Encode(p, enemy, title);
                 Store(json);
                 name.Text = "";
-                hint.Text = Lang.Text("已保存「") + title + "」";
+                Status(Lang.Text("已保存「") + title + "」");
                 page = 0;
                 Refresh();
             }
@@ -253,7 +311,7 @@ internal static partial class Presets
                 Store(JsonSerializer.Serialize(data, Options));
                 page = 0;
                 Refresh();
-                hint.Text = Lang.Text("已导入「") + data.Name + Lang.Text("」，点击载入可切换构筑");
+                Status(Lang.Text("已导入「") + data.Name + Lang.Text("」，点击载入可切换构筑"));
             }
             catch (Exception e) { Error(Lang.Text("导入失败，请检查分享码和所需模组。原预设已保留。"), e); }
         }
@@ -308,9 +366,9 @@ internal static partial class Presets
                         {
                             var playable = ForBattle(data);
                             DisplayServer.ClipboardSet(Share(playable));
-                            hint.Text = ReferenceEquals(playable, data)
+                            Status(ReferenceEquals(playable, data)
                                 ? Lang.Text("分享码已复制到剪贴板。好友复制后，点「导入分享码」即可。")
-                                : Lang.Fmt($"分享码已复制，仅包含前 {BattleRules.MaxPicks} 位，原预设已保留");
+                                : Lang.Fmt($"分享码已复制，仅包含前 {BattleRules.MaxPicks} 位，原预设已保留"));
                         }
                         catch (Exception e) { Error(Lang.Text("导出分享码失败"), e); }
                     });
@@ -320,7 +378,7 @@ internal static partial class Presets
                     remove = ActionButton(row, Lang.Text("删除"), 624, 12, 112, 50, () =>
                     {
                         if (remove.Text == Lang.Text("删除")) { remove.Text = Lang.Text("确认删除"); return; }
-                        try { file.Delete(); hint.Text = Lang.Text("预设已删除"); Refresh(); }
+                        try { file.Delete(); Status(Lang.Text("预设已删除")); Refresh(); }
                         catch (Exception e) { Error(Lang.Text("删除失败"), e); }
                     });
                     y += 80;
@@ -331,12 +389,12 @@ internal static partial class Presets
 
         async Task Load(Data data)
         {
-            if (!Available()) { hint.Text = Lang.Text("请等当前操作结束后再载入"); return; }
+            if (!Available()) { Status(Lang.Text("请等当前操作结束后再载入")); return; }
             try
             {
                 var playable = ForBattle(data);
-                var picks = ResolveLineup(playable);
                 var player = Decode(playable);
+                var picks = ResolveLineup(playable);
                 Difficulty.Restore(data.DifficultyIndex, data.Dominions);
                 await Arena.LoadPreset(player, picks, data.Floor, playable);
                 if (!ReferenceEquals(playable, data) && Arena.Player == player) Arena.Notify(ShortenedLineup);
@@ -349,7 +407,8 @@ internal static partial class Presets
             Plugin.Log.Error(message + " " + e);
             if (GodotObject.IsInstanceValid(hint))
             {
-                hint.Text = e is InvalidDataException or InvalidOperationException ? e.Message : message;
+                Status(e is InvalidDataException or InvalidOperationException ? e.Message : message,
+                    e.Data["MissingIds"] as string);
             }
         }
     }

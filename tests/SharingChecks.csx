@@ -34,7 +34,32 @@ internal static partial class Program
         // Older files omit the property completely. Edit a detached copy for the floor test.
         var oldJson = Encode().Replace(",\"Lineup\":null", "").Replace(",\"DrawOrder\":null", "")
             .Replace(",\"Field\":null", "");
+        var header = type.GetNestedType("BuildRow", BindingFlags.NonPublic)!.GetMethod("ReadHeader", flags)!;
+        using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+            """{"Version":1,"Name":"预设","Enemy":"MOB","Lineup":["MOB","MOB"],"Inventory":{},"Field":"ignored"}""")))
+        {
+            var row = header.Invoke(null, ["unused.json", stream])!;
+            Check((int)Property(row, "Picks") == 2 && (string)Property(row, "Name") == "预设",
+                "the menu indexes names and lineup sizes without deserializing players or the battlefield");
+        }
         var legacy = Parse(oldJson);
+        object Index(string json)
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+            return header.Invoke(null, ["unused.json", stream])!;
+        }
+        string Caption(object row) => (string)row.GetType().GetMethod("LocalSummary",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(row, null)!;
+        var indexed = Index(oldJson);
+        Check((int)Property(indexed, "DeckSize") == player.Deck.Cards.Count &&
+            (string)Property(indexed, "HeroId") == player.Character.Id.ToString() &&
+            Caption(indexed) == (string)type.GetMethod("SummaryText", flags)!.Invoke(null, [legacy])!,
+            "lightweight build headers match the localized full-preset summary");
+        var missingRow = Index("""
+            {"Version":1,"Name":"test","Summary":"saved","Enemy":"MISSING","Inventory":{"character_id":"CHARACTER.IRONCLAD","deck":[{"nested":[1,2]},{"unknown":3}]}}
+            """);
+        Check(Caption(missingRow) == "saved" && (int)Property(missingRow, "DeckSize") == 2,
+            "the index counts top-level cards only and falls back to saved text for unavailable models");
         Check(!oldJson.Contains("\"Lineup\"") && Ids(legacy).SequenceEqual([first.Id.Entry]),
             "a pre-lineup preset still resolves its single enemy");
         floor.SetValue(legacy, 57);
@@ -85,6 +110,19 @@ internal static partial class Program
             catch (TargetInvocationException e) when (e.InnerException is InvalidDataException problem &&
                 problem.Message.Contains(missingId))
             { Check(true, "missing model ID is actionable on import: " + id); }
+        }
+        var mixedMissing = Parse(oldJson.Replace(player.Character.Id.Entry, "TEST_MISSING_HERO")
+            .Replace("FIRE_POTION", "TEST_MISSING_POTION").Replace("ADROIT", "TEST_MISSING_ENCHANTMENT"));
+        enemy.SetValue(mixedMissing, "TEST_MISSING_ENEMY");
+        lineup.SetValue(mixedMissing, new[] { "TEST_MISSING_ENEMY", "TEST_MISSING_ENEMY" });
+        try { read.Invoke(null, [Share(mixedMissing)]); throw new Exception("accepted incomplete build"); }
+        catch (TargetInvocationException e) when (e.InnerException is InvalidDataException issue)
+        {
+            var missingIds = (string)issue.Data["MissingIds"]!;
+            Check(missingIds.Split('\n').Count(s => s.EndsWith("TEST_MISSING_ENEMY")) == 1 &&
+                missingIds.Contains("TEST_MISSING_HERO") && missingIds.Contains("TEST_MISSING_POTION") &&
+                missingIds.Contains("TEST_MISSING_ENCHANTMENT") && !missingIds.Contains("训练 甲"),
+                "the copyable report collects all missing model categories and deduplicates picks without user data");
         }
         var sorted = Parse(Encode());
         int[] pick = [player.Deck.Cards.Count - 1, 0];
@@ -235,6 +273,30 @@ internal static partial class Program
             enemy.SetValue(withMissing, missing);
             var compact = StartWith(oldIds, withMissing);
             var compactBuild = Property(compact, "Build");
+            const BindingFlags member = BindingFlags.Instance | BindingFlags.NonPublic;
+            var edits = type.GetNestedType("StartEdits", BindingFlags.NonPublic)!;
+            object SaveEdits(object active, object source, string fields) =>
+                config.GetMethod("MergeEdits", member)!.Invoke(active, [source, Enum.Parse(edits, fields)])!;
+            var originalStart = Activator.CreateInstance(config, [player.Character.Id.Entry, oldIds, 4, withMissing, null])!;
+            config.GetProperty("Level")!.SetValue(compact, 9);
+            var changedLevel = SaveEdits(compact, originalStart, "Level");
+            Check((int)Property(changedLevel, "Level") == 9 && (int)Property(originalStart, "Level") == 4 &&
+                ((string[])Property(changedLevel, "Enemies")).SequenceEqual(oldIds) &&
+                ReferenceEquals(Property(changedLevel, "Build"), withMissing),
+                "changing difficulty does not overwrite absent enemies, legacy slots or unremapped field data");
+            var changedEnemies = SaveEdits(compact, originalStart, "Opponents");
+            Check(((string[])Property(changedEnemies, "Enemies")).SequenceEqual((string[])Property(compact, "Enemies")) &&
+                (int)Property(changedEnemies, "Level") == 4,
+                "explicit opponent edits replace the original slots independently of difficulty");
+            var missingHero = Activator.CreateInstance(config, ["TEST_MISSING_HERO", new[] { first.Id.Entry }, 11,
+                mixedMissing, new[] { "TEST_MISSING_DOMINION" }])!;
+            var fallbackHero = config.GetMethod("WithAvailableContent", member)!.Invoke(missingHero, [null])!;
+            var changedOnlyEnemies = SaveEdits(fallbackHero, missingHero, "Opponents");
+            Check((string)Property(changedOnlyEnemies, "Hero") == "TEST_MISSING_HERO" &&
+                ReferenceEquals(Property(changedOnlyEnemies, "Build"), mixedMissing) &&
+                ((string[])Property(changedOnlyEnemies, "Dominions")).Single() == "TEST_MISSING_DOMINION" &&
+                ReferenceEquals(SaveEdits(fallbackHero, missingHero, "All"), fallbackHero),
+                "fallback character, build and dominion only replace stored choices on explicit edits or reset");
             var survivors = new[] { first, first, boss, boss };
             var survivingIds = survivors.Select(m => m.Id.Entry).ToArray();
             Check(((string[])Property(compact, "Enemies")).SequenceEqual(survivingIds) &&

@@ -535,12 +535,12 @@ internal static partial class Program
         }
         finally { optionsField.SetValue(null, originalOptions); }
 
-        object Delay(double delay, double duration, bool twice) =>
-            timing.GetMethod("ForDelay", nonPublicStatic)!.Invoke(null, [delay, duration, twice])!;
-        var late = Delay(1.0, 1.2, true);
+        object Delay(double delay, double duration, int count) =>
+            timing.GetMethod("ForHits", nonPublicStatic)!.Invoke(null, [delay, duration, count])!;
+        var late = Delay(1.0, 1.2, 2);
         Check((double)timing.GetProperty("Impact")!.GetValue(late)! == 1.0 &&
             (double)timing.GetProperty("Second")!.GetValue(late)! == -1, "late valid impact is not clipped or repeated earlier");
-        var shortClip = Delay(.6, .2, false);
+        var shortClip = Delay(.6, .2, 1);
         Check((bool)timing.GetMethod("Fits", flags)!.Invoke(shortClip, [.2])!, "shorter replacement clip gets a valid cue");
         var monsterTiming = mod.GetType("TrainingGround.MonsterPreviewTiming", true)!
             .GetMethod("Impact", nonPublicStatic)!;
@@ -552,6 +552,59 @@ internal static partial class Program
             Hit(Blank<Monsters.InfestedPrism>(), "attack_block") == .25, "same monster, different clip times");
         Check(Hit(Blank<Monsters.SoulNexus>(), "attack") == null &&
             Hit(Blank<Monsters.Nibbit>(), "1/attack2") == null, "ambiguous or renamed moves use fallback timing");
+
+        var countMethod = monsterTiming.DeclaringType!.GetMethod("HitCount", nonPublicStatic)!;
+        int Strikes(MonsterModel? model, string clip) => (int)countMethod.Invoke(null, [model, clip])!;
+        Check(Strikes(Blank<Monsters.FakeMerchantMonster>(), "attack_multi") == 8 &&
+              Strikes(Blank<Monsters.Seapunk>(), "attack_multi") == 4 &&
+              Strikes(Blank<Monsters.InfestedPrism>(), "attack_double") == 3 &&
+              Strikes(Blank<Monsters.HauntedShip>(), "attack_triple") == 3, "per-monster multi-hit overrides");
+        Check(Strikes(null, "phase/Triple-Attack") == 3 && Strikes(null, "attack_double") == 2 &&
+            Strikes(null, "attack_2") == 1 && Strikes(null, "idle") == 1, "clip counts exclude numbered variants");
+        Check(Strikes(null, "attack_x5") == 5 && Strikes(null, "slash_6hits") == 6 &&
+            Strikes(null, "hit_multi") == 1, "explicit clip counts do not turn hurt poses into strikes");
+        var growing = Blank<Monsters.TestSubject>();
+        typeof(Monsters.TestSubject).GetField("_extraMultiClawCount", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(growing, 2);
+        Check(Strikes(growing, "attack_double2") == 5 && Strikes(growing, "attack_double3") == 3,
+            "growing claw count is per combatant and final phase uses the fixed move");
+        int WindowHits(object segment, object cues) =>
+            (int)segment.GetType().GetMethod("Impacts", flags)!.Invoke(segment, [cues])!;
+        foreach (int count in new[] { 3, 4, 8 })
+        {
+            var cues = Delay(.15, 2, count);
+            foreach (double rate in new[] { .1, .25, .5, 1d, 2d })
+            {
+                SetOption("Loop", false);
+                SetOption("Rate", rate);
+                Call("Replay");
+                int once = 0;
+                for (int i = 0; i < 360 && Get<bool>("Playing"); i++)
+                    once += WindowHits(Window(.077), cues);
+                Check(once == count, $"{count} hits exactly once at {rate}x");
+                Call("Seek", .45);
+                Call("Step", 1);
+                Check(WindowHits(Window(.9), cues) == 0, "scrubbing and single steps are silent");
+                Call("Toggle");
+                Check(WindowHits(Window(2 / rate), cues) == count - 2, "resume does not repeat previous hits");
+                SetOption("Loop", true);
+                Call("Replay");
+                var wrapped = Window(2.21 / rate);
+                Check(WindowHits(Slice(wrapped, "Tail"), cues) == count &&
+                    WindowHits(Slice(wrapped, "Head"), cues) == 1, "loop tail and head account for every hit");
+            }
+            var compressed = Delay(.3, .22, count);
+            Check((bool)timing.GetMethod("Fits", flags)!.Invoke(compressed, [.22])! &&
+                (int)timing.GetProperty("Count", flags)!.GetValue(compressed)! == count, "short clip keeps its hits");
+            double elapsed = (double)timing.GetMethod("Elapsed", flags)!.Invoke(cues, [.56])!;
+            Check(Math.Abs(elapsed - .01) < 1e-6, "scrub before/after third strike samples its flash");
+        }
+        var cycle = mod.GetType("TrainingGround.Behaviors", true)!.GetMethod("NextTargetIndex", nonPublicStatic)!;
+        int Pick(int current, int direction, Func<int,bool> live) =>
+            (int)cycle.Invoke(null, [4, current, direction, live])!;
+        Check(Pick(0, 1, _ => true) == 1 && Pick(0, -1, _ => true) == 3 &&
+            Pick(3, 1, i => i == 2) == 2 && Pick(0, 1, _ => false) == -1,
+            "cycle by instance, wrap both ways, and skip unavailable opponents");
 
         var scheduleType = mod.GetType("TrainingGround.FrameSchedule", true)!;
         var frames = scheduleType.GetConstructor(flags, null, [typeof(double[])], null)!

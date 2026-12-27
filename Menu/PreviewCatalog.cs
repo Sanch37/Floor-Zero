@@ -24,6 +24,63 @@ internal static partial class Behaviors
         frames.HasAnimation(name) && frames.GetFrameCount(name) > 0 &&
         frames.GetAnimationSpeed(name) is > 0 and < double.PositiveInfinity;
 
+    private static Node2D? PreviewBody(NCreature actor)
+    {
+        // GetCurrentBody reads a child of Visuals. The provider may be
+        // between removing its old root and installing the replacement.
+        if (!GodotObject.IsInstanceValid(actor.Visuals) || actor.Visuals.IsQueuedForDeletion()) return null;
+        try { return actor.Body; }
+        catch (ObjectDisposedException) { return null; }
+    }
+
+    private static bool HasIdle(SpriteFrames sheet)
+    {
+        foreach (string name in sheet.GetAnimationNames())
+        {
+            string action = name[(name.LastIndexOf('/') + 1)..];
+            if ((action.StartsWith("idle", StringComparison.OrdinalIgnoreCase) ||
+                 action.Equals("standby", StringComparison.OrdinalIgnoreCase) || action == "待机") &&
+                Playable(sheet, name)) return true;
+        }
+        return false;
+    }
+
+    private static PreviewClip[] VisibleRigClips(NCreature actor)
+    {
+        if (actor.Visuals is not { } visuals || !GodotObject.IsInstanceValid(visuals) ||
+            visuals.IsQueuedForDeletion()) return [];
+        // A replacement can be a sibling of a still-visible vanilla body.
+        // Prefer only explicitly marked skin rigs, never a weapon or VFX rig.
+        var skins = visuals.FindChildren("CustomSkinSpine_*", "Node2D", true, false);
+        for (int i = skins.Count - 1; i >= 0; --i)
+        {
+            if (skins[i] is not Node2D node || node.GetClass() != "SpineSprite" || !PreviewVisible(node)) continue;
+            try
+            {
+                if (SpineClips(actor, new MegaSprite(node)) is { Length: > 0 } custom) return custom;
+            }
+            catch (Exception error) { Plugin.Log.Warn("读取外观动作失败 " + error.GetBaseException().Message); }
+        }
+        var original = PreviewBody(actor);
+        if (original != null && PreviewVisible(original))
+        {
+            if (visuals.SpineBody is { } spine && GodotObject.IsInstanceValid(spine.BoundObject) &&
+                spine.BoundObject == original && SpineClips(actor, spine) is { Length: > 0 } clips)
+                return clips;
+            if (original is AnimatedSprite2D { SpriteFrames: not null } sprite &&
+                SpriteClips(actor, sprite) is { Length: > 0 } frames) return frames;
+        }
+        var sheets = visuals.FindChildren("*", "AnimatedSprite2D", true, false);
+        foreach (var node in sheets)
+        {
+            if (node is not AnimatedSprite2D { SpriteFrames: { } sheet } anim || node == original ||
+                !PreviewVisible(anim) || !(node.GetParent() == visuals ||
+                GodotObject.IsInstanceValid(original) && original!.IsAncestorOf(node)) || !HasIdle(sheet)) continue;
+            if (SpriteClips(actor, anim) is { Length: > 0 } found) return found;
+        }
+        return [];
+    }
+
     private static PreviewClip[] SpriteClips(NCreature actor, AnimatedSprite2D sprite)
     {
         var sheet = sprite.SpriteFrames!;

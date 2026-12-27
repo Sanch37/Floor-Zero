@@ -25,8 +25,28 @@ internal static class SkinBridge
     private static Assembly? _provider;
     private static readonly Dictionary<string, string> TrainingBackgrounds = new(StringComparer.OrdinalIgnoreCase);
     private static Action<string>? _refreshBackground;
+    private static bool _renderReady;
+    private const string SelectionId = "local.TrainingGround.BackgroundSelection";
+    private const string RenderingId = "local.TrainingGround.SkinBackground";
 
     internal static void ResetBackgrounds() => TrainingBackgrounds.Clear();
+
+    internal static string? BackgroundWarning => _provider == null ? null :
+        _refreshBackground == null ? Lang.Text("临时换景不可用，请勿在训练中更改背景") :
+        !_renderReady ? Lang.Text("事件背景适配不可用，部分场景可能沿用原背景") : null;
+
+    // Before the first training visit the diagnostics screen can only inspect
+    // signatures. Afterwards also report failures to install the actual hooks.
+    internal static bool BackgroundReady(Assembly mod, bool render) =>
+        mod != _provider || (render ? _renderReady : _refreshBackground != null);
+
+    private static void EnsurePrefix(string id, MethodInfo method, string name)
+    {
+        // A previous visit may already have installed just the writer guard.
+        if (Harmony.GetPatchInfo(method)?.Prefixes.Any(p => p.owner == id && p.PatchMethod.Name == name) == true)
+            return;
+        new Harmony(id).Patch(method, prefix: new HarmonyMethod(typeof(SkinBridge), name));
+    }
 
     // Skin Changer can load after us. It applies the run's act preference twice,
     // once to the generated background and once to the assembled combat room.
@@ -34,44 +54,73 @@ internal static class SkinBridge
     // configuration on each change, even if the combat run is unsaved.
     internal static void EnableCompatibility()
     {
-        if (_provider != null) return;
-        var mod = AppDomain.CurrentDomain.GetAssemblies()
+        var mod = _provider ?? AppDomain.CurrentDomain.GetAssemblies()
             .FirstOrDefault(a => a.GetName().Name == "Gurio.SkinChanger");
         if (mod == null) return;
         _provider = mod;
         MonsterAppearance.Prepare(mod);
-        var compatibility = new Harmony("local.TrainingGround.SkinBackground");
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        const string serviceName = "STS2SkinChanger.Core.BackgroundSkinService";
+        // Protect the persistent writer first. If reading or refreshing breaks,
+        // the writer still returns false in training and passes through elsewhere.
         try
         {
-            var service = mod.GetType("STS2SkinChanger.Core.BackgroundSkinService");
-            const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-            var read = service?.GetMethod("GetSelection", flags, null, [typeof(string)], null);
-            var write = service?.GetMethod("SetSelection", flags, null, [typeof(string), typeof(string)], null);
-            var refresh = service?.GetMethod("RefreshCurrentActIfNeeded", flags, null, [typeof(string)], null);
-            if (read?.ReturnType == typeof(string) && write?.ReturnType == typeof(bool) &&
-                refresh?.ReturnType == typeof(void))
-            {
-                _refreshBackground = refresh.CreateDelegate<Action<string>>();
-                compatibility.Patch(read, prefix: new HarmonyMethod(typeof(SkinBridge), nameof(ReadTrainingBackground)));
-                compatibility.Patch(write, prefix: new HarmonyMethod(typeof(SkinBridge), nameof(SetTrainingBackground)));
-            }
-            else Plugin.Log.Warn("皮肤切换器的换景接口已变化，无法隔离训练场背景选择");
-            var create = service?.GetMethod("ApplyToResult", flags, null,
-                [typeof(EncounterModel), typeof(ActModel), typeof(Rng), typeof(NCombatBackground).MakeByRefType()], null);
-            var room = service?.GetMethod("ApplyToRoom", flags, null, [typeof(NCombatRoom), typeof(IRunState)], null);
-            if (create?.ReturnType != typeof(void) || room?.ReturnType != typeof(void))
-            {
-                Plugin.Log.Warn("皮肤切换器的背景接口已变化，保留其原有设置");
-                return;
-            }
-            compatibility.Patch(create, prefix: new HarmonyMethod(typeof(SkinBridge), nameof(AllowEncounterSkin)));
-            compatibility.Patch(room, prefix: new HarmonyMethod(typeof(SkinBridge), nameof(AllowRoomSkin)));
+            var service = mod.GetType(serviceName, throwOnError: true)!;
+            var write = service.GetMethod("SetSelection", flags, null, [typeof(string), typeof(string)], null);
+            if (write?.ReturnType != typeof(bool)) throw new MissingMethodException(serviceName, "SetSelection");
+            EnsurePrefix(SelectionId, write, nameof(SetTrainingBackground));
+            var read = service.GetMethod("GetSelection", flags, null, [typeof(string)], null);
+            var refresh = service.GetMethod("RefreshCurrentActIfNeeded", flags, null, [typeof(string)], null);
+            if (read?.ReturnType != typeof(string) || refresh?.ReturnType != typeof(void))
+                throw new MissingMethodException(serviceName, "GetSelection / RefreshCurrentActIfNeeded");
+            EnsurePrefix(SelectionId, read, nameof(ReadTrainingBackground));
+            _refreshBackground = refresh.CreateDelegate<Action<string>>();
         }
         catch (Exception e)
         {
-            compatibility.UnpatchAll(compatibility.Id);
+            _refreshBackground = null;
+            Plugin.Log.Warn("无法隔离训练场背景选择 " + e.GetBaseException().Message);
+            // If even the writer changed, also block the provider's known
+            // background editor entry. The character editor stays available.
+            try
+            {
+                var open = mod.GetType("STS2SkinChanger.Ui.BackgroundAppearancePauseMenu", true)!
+                    .GetMethod("Open", flags, null, [typeof(NPauseMenu)], null);
+                if (open?.ReturnType != typeof(void)) throw new MissingMethodException("BackgroundAppearancePauseMenu.Open");
+                EnsurePrefix(SelectionId, open, nameof(AllowBackgroundEditor));
+            }
+            catch (Exception unavailable)
+            {
+                Plugin.Log.Warn("无法停用训练场换景入口 " + unavailable.GetBaseException().Message);
+            }
+        }
+
+        // Rendering may fail independently. A partial installation stays inert
+        // and can be completed on a later visit without touching the writer.
+        _renderReady = false;
+        try
+        {
+            var service = mod.GetType(serviceName, throwOnError: true)!;
+            var create = service.GetMethod("ApplyToResult", flags, null,
+                [typeof(EncounterModel), typeof(ActModel), typeof(Rng), typeof(NCombatBackground).MakeByRefType()], null);
+            var room = service.GetMethod("ApplyToRoom", flags, null, [typeof(NCombatRoom), typeof(IRunState)], null);
+            if (create?.ReturnType != typeof(void) || room?.ReturnType != typeof(void))
+                throw new MissingMethodException(serviceName, "ApplyToResult / ApplyToRoom");
+            EnsurePrefix(RenderingId, create, nameof(AllowEncounterSkin));
+            EnsurePrefix(RenderingId, room, nameof(AllowRoomSkin));
+            _renderReady = true;
+        }
+        catch (Exception e)
+        {
             Plugin.Log.Warn("无法适配皮肤切换器的事件背景 " + e.GetBaseException().Message);
         }
+    }
+
+    private static bool AllowBackgroundEditor()
+    {
+        if (!Arena.Active || _refreshBackground != null) return true;
+        Arena.Notify(Lang.Text("临时换景不可用，请勿在训练中更改背景"));
+        return false;
     }
 
     // Inherit the normal preference until the player makes a temporary
@@ -110,10 +159,10 @@ internal static class SkinBridge
 
     // A manual switch after room entry still uses the regular skin controls.
     private static bool AllowEncounterSkin(EncounterModel __0) =>
-        !Arena.Busy || !BattleRules.UsesTrainingBackground(__0);
+        !_renderReady || !Arena.Busy || !BattleRules.UsesTrainingBackground(__0);
 
     private static bool AllowRoomSkin(IRunState __1) =>
-        !Arena.Busy || !Arena.Active || !ReferenceEquals(__1, Arena.Player?.RunState) ||
+        !_renderReady || !Arena.Busy || !Arena.Active || !ReferenceEquals(__1, Arena.Player?.RunState) ||
         __1.CurrentRoom is not CombatRoom room || !BattleRules.UsesTrainingBackground(room.Encounter);
 
     internal static void Open(NCreature creature)

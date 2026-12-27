@@ -85,7 +85,8 @@ internal static partial class Diagnostics
     private static bool Background(Assembly a)
     {
         var service = a.GetType(Core + "BackgroundSkinService");
-        return Method(service, "GetSelection", Static, typeof(string), typeof(string)) &&
+        return SkinBridge.BackgroundReady(a, render: false) &&
+            Method(service, "GetSelection", Static, typeof(string), typeof(string)) &&
             Method(service, "SetSelection", Static, typeof(bool), typeof(string), typeof(string)) &&
             Method(service, "RefreshCurrentActIfNeeded", Static, typeof(void), typeof(string));
     }
@@ -93,7 +94,8 @@ internal static partial class Diagnostics
     private static bool EventBackground(Assembly a)
     {
         var service = a.GetType(Core + "BackgroundSkinService");
-        return Method(service, "ApplyToResult", Static, typeof(void), typeof(EncounterModel), typeof(ActModel),
+        return SkinBridge.BackgroundReady(a, render: true) &&
+            Method(service, "ApplyToResult", Static, typeof(void), typeof(EncounterModel), typeof(ActModel),
                 typeof(Rng), typeof(NCombatBackground).MakeByRefType()) &&
             Method(service, "ApplyToRoom", Static, typeof(void), typeof(NCombatRoom), typeof(IRunState));
     }

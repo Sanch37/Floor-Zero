@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Before you climb the first floor, take a moment on Floor Zero.</strong></p>
 
-[Download v1.0.0](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3864169234) (available once public) · [中文说明](../README.md) · [Report an issue](https://github.com/Sanch37/Floor-Zero/issues)
+[Download v1.0.1](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.1/Floor-Zero-1.0.1.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3864169234) (available once public) · [中文说明](../README.md) · [Report an issue](https://github.com/Sanch37/Floor-Zero/issues)
 
 Floor Zero is a practice room for *Slay the Spire 2*. Preview skins, animations and effects, test builds and assemble custom encounters without giving up your current run.
 
@@ -24,7 +24,7 @@ No objectives to complete. No enemies you have to defeat.
 
 ## Install and start
 
-1. Download [Floor-Zero-1.0.0.zip](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip) and close the game.
+1. Download [Floor-Zero-1.0.1.zip](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.1/Floor-Zero-1.0.1.zip) and close the game.
 2. Extract the `TrainingGround` folder into the game's `mods` directory. Both `TrainingGround.dll` and `TrainingGround.json` should be directly inside `mods/TrainingGround/`. Use either the manual copy or the Workshop subscription.
 3. Enable the mod and restart the game. Left-click **Floor Zero** on the main menu to enter. Right-click it to set your starting character, difficulty, opponents and build.
 
@@ -38,9 +38,13 @@ During your turn, open **Tools** on the left and choose **Animations**. Choose a
 
 Some third-party animations, sounds or particles depend on combat scripts and may be unavailable in the preview. Skin Changer may remember character appearance settings outside training.
 
+**New in v1.0.1** · While previewing a character or companion, click an enemy to select the target. Use the arrows above the controls to cycle through overlapping enemies, including identical ones. Switching targets keeps the current pose and playback time. Multi-hit attacks can play a sound and spark for each impact. Timing is estimated when a clip lacks individual cues. Scrubbing and frame stepping stay silent.
+
 ## Test builds
 
 Add cards, relics and potions from the Compendium. Edit cards in the deck screen and undo changes with Ctrl+Z. Set your opening hand, draw order and seed to compare A/B builds under the same conditions. Return to the start of the fight to try again. Save presets and share them with a code.
+
+In v1.0.1, use **Copy missing IDs** when importing a preset with missing content. Changing only the starting difficulty preserves unavailable characters and opponents, so you can re-enable their mods later.
 
 ## Build a formation
 

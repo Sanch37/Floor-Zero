@@ -266,6 +266,12 @@ static class Verify
         Check(!effectCalls.Any(k => k.StartsWith("CreatureCmd.") || k.StartsWith("DamageCmd.") ||
             k.StartsWith("PowerCmd.") || k == "MonsterModel.PerformMove" || k == "AttackCommand.Execute"),
             "Action preview must not run combat commands");
+        var player = mod.GetType("TrainingGround.Behaviors").NestedTypes.Single(t => t.Name == "PreviewPlayer");
+        var choose = Calls(player.Methods.Single(m => m.Name == "SelectTarget")).Select(Key).ToList();
+        Check(choose.Contains("PreviewEffects.Retarget") && !choose.Contains("PreviewPlayer.Start") &&
+            !choose.Contains("PreviewClock.Replay"), "Switching opponents must keep the animation position");
+        Check(Calls(player.Methods.Single(m => m.Name == "Progress")).Select(Key).First() == "Presentation.get_Hidden",
+            "Hidden transport skips all caption and slider updates");
         var shelf = mod.GetType("TrainingGround.MonsterShelf");
         var bind = Calls(shelf.Methods.Single(m => m.Name == "BindNativeRows")).Select(Key).ToList();
         Check(bind.Contains("MonsterShelf.AddSection") && bind.Contains("MonsterShelf.AddRow") &&
@@ -434,6 +440,10 @@ static class Verify
             .Single(t => t.Name.StartsWith("<" + name + ">d__"))
             .Methods.Single(m => m.Name == "MoveNext")).Select(Key).ToList();
         var start = AsyncCalls("Start");
+        Check(start.IndexOf("Presets.ResolveMap") >= 0 &&
+            start.IndexOf("Arena.set_LineupMap") > start.IndexOf("Presets.ResolveMap") &&
+            start.IndexOf("Arena.set_LineupMap") < start.IndexOf("Arena.Fight"),
+            "The default opening restores the selected opponent's source map before room creation");
         int stop = start.IndexOf("NAudioManager.StopMusic");
         Check(start.IndexOf("ArenaUi.Loading") >= 0 && stop > start.IndexOf("ArenaUi.Loading") &&
             stop < start.IndexOf("Arena.NewSession"), "stop the menu track only after entry succeeds and before the run starts");

@@ -30,8 +30,9 @@ internal static partial class Presets
         File.Move(path + ".tmp", path, true);
     }
 
-    private static FileInfo[] SavedFiles() => Directory.Exists(Folder)
-        ? new DirectoryInfo(Folder).GetFiles("*.json").Where(f => Guid.TryParseExact(
+    private static FileInfo[] SavedFiles() => SavedFilesIn(Folder);
+    private static FileInfo[] SavedFilesIn(string folder) => Directory.Exists(folder)
+        ? new DirectoryInfo(folder).GetFiles("*.json").Where(f => Guid.TryParseExact(
             Path.GetFileNameWithoutExtension(f.Name), "N", out _)).OrderByDescending(f => f.LastWriteTimeUtc).ToArray()
         : [];
 
@@ -40,18 +41,6 @@ internal static partial class Presets
         var saved = data.Inventory.Deserialize(JsonSerializationUtility.GetTypeInfo<SerializablePlayer>());
         return Arena.Heroes.FirstOrDefault(h => h.Id == saved?.CharacterId)
             ?? throw Missing(Lang.Text("角色"), saved?.CharacterId?.Entry);
-    }
-
-    internal static IEnumerable<Data> Builds()
-    {
-        foreach (var file in new[] { Slot(false), Slot(true) }.Concat(SavedFiles().Select(f => f.FullName)))
-        {
-            if (!File.Exists(file)) continue;
-            Data data;
-            try { data = Read(File.ReadAllText(file)); }
-            catch (Exception e) { Plugin.Log.Warn("跳过不可用的构筑 " + e.Message); continue; }
-            yield return data;
-        }
     }
 
     // A menu hover only needs the saved names and IDs. Skip the inventory and
@@ -100,15 +89,19 @@ internal static partial class Presets
                 hero == null ? null : saved.Build?.Name, DetailText());
         }
 
-        private static T? Lookup<T>(string? id) where T : AbstractModel =>
+        internal static T? Lookup<T>(string? id) where T : AbstractModel =>
             string.IsNullOrEmpty(id) ? null : ModelDb.GetByIdOrNull<T>(new ModelId(ModelId.SlugifyCategory<T>(), id));
     }
 
+    [Flags]
+    internal enum StartEdits { None = 0, Build = 1, Opponents = 2, Level = 4, All = Build | Opponents | Level }
+
     internal sealed record StartConfig(string Hero, string[] Enemies, int Level, Data? Build, string[]? Dominions = null)
     {
-        internal static StartConfig Default()
+        internal static StartConfig Default(bool forMenu = false)
         {
-            var enemy = BattleRules.Monsters.FirstOrDefault(m => m is BattleFriendV3)
+            var enemy = (forMenu ? ModelDb.GetByIdOrNull<MonsterModel>(ModelDb.GetId<BattleFriendV3>()) : null)
+                ?? BattleRules.Monsters.FirstOrDefault(m => m is BattleFriendV3)
                 ?? BattleRules.Monsters.First(m => !BattleRules.IsGroup(m));
             return new(Arena.Heroes.First().Id.Entry, [enemy.Id.Entry], DefaultLevel, null);
         }
@@ -126,7 +119,8 @@ internal static partial class Presets
                 : throw Missing(Lang.Text("怪物"), id)).ToArray();
         }
 
-        internal string EnemyTitle() => OpponentName(Opponents()[0], Enemies.Length);
+        internal string EnemyTitle() =>
+            OpponentName(StartPreview.Lookup<MonsterModel>(Enemies[0]) ?? Opponents()[0], Enemies.Length);
 
         internal void Validate()
         {
@@ -137,22 +131,48 @@ internal static partial class Presets
             if (Build != null) ValidateField(Build);
         }
 
-        internal void Store()
+        // Validate the playable draft. Merge edits into the original record, not
+        // the temporary roster compacted after a missing mod. Keep the original
+        // field slots tied to their original lineup until the user replaces it.
+        internal StartConfig MergeEdits(StartConfig? original, StartEdits edits)
         {
             Validate();
-            WriteLocal(StartFile, JsonSerializer.Serialize(this, Options));
+            if (original == null || edits == StartEdits.All) return this;
+            var result = original;
+            if ((edits & StartEdits.Build) != 0)
+                result = result with { Hero = Hero, Build = Build };
+            if ((edits & StartEdits.Opponents) != 0)
+                result = result with { Enemies = Enemies };
+            if ((edits & StartEdits.Level) != 0)
+                result = result with { Level = Level, Dominions = Dominions };
+            return result;
         }
 
-        internal static StartConfig Load(out string? warning)
+        internal void Store(StartConfig? original, StartEdits edits)
+        {
+            if (original != null && edits == StartEdits.None) return;
+            var result = MergeEdits(original, edits);
+            WriteLocal(StartFile, JsonSerializer.Serialize(result, Options));
+        }
+
+        internal static StartConfig Load(out string? warning) => ReadStart(false, out warning, out _);
+
+        internal static StartConfig LoadForEdit(out string? warning, out StartConfig? original) =>
+            ReadStart(true, out warning, out original);
+
+        private static StartConfig ReadStart(bool forMenu, out string? warning, out StartConfig? original)
         {
             warning = null;
+            original = null;
             if (File.Exists(StartFile))
             {
                 try
                 {
                     var start = JsonSerializer.Deserialize<StartConfig>(File.ReadAllText(StartFile), Options)
                         ?? throw new InvalidDataException(Lang.Text("无法读取开场设置"));
-                    return start.WithAvailableContent(out warning);
+                    var draft = start.AvailableContent(forMenu, out warning);
+                    original = start;
+                    return draft;
                 }
                 catch (Exception e)
                 {
@@ -160,19 +180,21 @@ internal static partial class Presets
                     Plugin.Log.Warn(warning + " " + e.Message);
                 }
             }
-            return Default();
+            return Default(forMenu);
         }
 
         // Temporary fallbacks only. Re-enabling the missing mod restores the
-        // saved setup on the next visit unless the user explicitly saves edits.
-        internal StartConfig WithAvailableContent(out string? warning)
+        // saved setup on the next visit unless that specific field was replaced.
+        internal StartConfig WithAvailableContent(out string? warning) => AvailableContent(false, out warning);
+
+        private StartConfig AvailableContent(bool forMenu, out string? warning)
         {
             var start = this;
             var issues = new List<string>();
             if (!Arena.Heroes.Any(h => h.Id.Entry == Hero))
             {
                 issues.Add(Missing(Lang.Text("角色"), Hero).Message);
-                start = start with { Hero = Default().Hero, Build = null };
+                start = start with { Hero = Arena.Heroes.First().Id.Entry, Build = null };
             }
             // Apply the limit to the original slots before checking mods. A
             // missing opponent cannot pull a sixth pick into this battle.
@@ -183,17 +205,21 @@ internal static partial class Presets
                 requested = requested[..BattleRules.MaxPicks];
                 start = start with { Enemies = requested };
             }
-            var available = BattleRules.Monsters.Select(m => m.Id.Entry).ToHashSet(StringComparer.Ordinal);
-            var kept = Enumerable.Range(0, requested.Length).Where(i => available.Contains(requested[i])).ToArray();
+            // Do not enumerate encounters just to show the character or level
+            // tab. Save and actual combat still check the complete roster.
+            bool Available(string? id) => forMenu
+                ? StartPreview.Lookup<MonsterModel>(id) != null
+                : BattleRules.Monsters.Any(m => m.Id.Entry == id);
+            var kept = Enumerable.Range(0, requested.Length).Where(i => Available(requested[i])).ToArray();
             if (kept.Length == 0 || kept.Length != requested.Length)
             {
-                issues.Add(Missing(Lang.Text("怪物"), requested.FirstOrDefault(id => !available.Contains(id))).Message);
-                start = start with { Enemies = kept.Length > 0 ? kept.Select(i => requested[i]).ToArray() : Default().Enemies };
+                issues.Add(Missing(Lang.Text("怪物"), requested.FirstOrDefault(id => !Available(id))).Message);
+                start = start with { Enemies = kept.Length > 0 ? kept.Select(i => requested[i]).ToArray() : Default(forMenu).Enemies };
             }
             if (Level is < 0 or > Difficulty.Dread)
             {
                 issues.Add(Lang.Text("开场难度无效，暂用进阶 10"));
-                start = start with { Level = Default().Level, Dominions = null };
+                start = start with { Level = DefaultLevel, Dominions = null };
             }
             else if (Dominions is { Length: > 0 } && (Level != Difficulty.Dread ||
                 Dominions.Length > 1 || !Difficulty.Choices.Any(c => c.Id == Dominions[0])))

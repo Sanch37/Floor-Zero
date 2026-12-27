@@ -50,6 +50,7 @@ internal static partial class Behaviors
             "slash" or "斩击" => (Lang.Text("斩击"), Motion.Strike),
             "punch" or "挥拳" => (Lang.Text("挥拳"), Motion.Punch),
             _ when key.Contains("attack") || key == "攻击" => (Lang.Text("攻击"), Motion.Strike),
+            _ when MonsterPreviewTiming.NamedHits(key) > 1 => (Lang.Text("连击"), Motion.Strike),
             _ when key.StartsWith("hit_") || key.Contains("hurt") => (Lang.Text("受击"), Motion.Hurt),
             _ when key.Contains("cast") || key.Contains("spell") || key == "施法" => (Lang.Text("施法"), Motion.Cast),
             _ when key.StartsWith("skill") || key == "技能" => (Lang.Text("技能"), Motion.Cast),
@@ -65,43 +66,29 @@ internal static partial class Behaviors
         try
         {
             if (!Live(body)) return [];
-            if (MonsterSkinClips(body) is { } special) return special;
-            if (SoloveyPreview.Find(body) is { } solovey)
-                return Collect(solovey.Clips, SoloveyPreview.DescribeClip, solovey.Create);
-            if (YunaPreview.Find(body) is { } yuna)
-                return Collect(yuna.Clips, YunaPreview.DescribeClip, yuna.Create);
-            if (body.Visuals?.GetNodeOrNull<AnimatedSprite2D>("AllialFakeMerchantCombatVisual/AnimatedSprite2D")
-                is { SpriteFrames: { } merchantFrames } merchant && PreviewVisible(merchant) &&
-                merchantFrames.HasAnimation("combat_loop"))
-                return Collect(new[] { "combat_loop", "default" }.Where(id => Playable(merchantFrames, id)),
-                    id => (id == "combat_loop" ? Lang.Text("战斗待机") : Lang.Text("完整展示"), Motion.None),
-                    id => new SpriteTrack(body, [id], merchant));
-            if (body.Body is { } original && PreviewVisible(original))
+            try
             {
-                if (body.Visuals?.SpineBody is { } spine && GodotObject.IsInstanceValid(spine.BoundObject) &&
-                    spine.BoundObject == original && SpineClips(body, spine) is { Length: > 0 } clips)
-                    return clips;
-                if (original is AnimatedSprite2D { SpriteFrames: not null } sprite)
-                    return SpriteClips(body, sprite);
+                if (MonsterSkinClips(body) is { Length: > 0 } special) return special;
+                if (SoloveyPreview.Find(body) is { } solovey &&
+                    Collect(solovey.Clips, SoloveyPreview.DescribeClip, solovey.Create) is { Length: > 0 } mesh)
+                    return mesh;
+                if (YunaPreview.Find(body) is { } yuna &&
+                    Collect(yuna.Clips, YunaPreview.DescribeClip, yuna.Create) is { Length: > 0 } companion)
+                    return companion;
+                if (body.Visuals?.GetNodeOrNull<AnimatedSprite2D>("AllialFakeMerchantCombatVisual/AnimatedSprite2D")
+                    is { SpriteFrames: { } merchantFrames } merchant && PreviewVisible(merchant) &&
+                    Playable(merchantFrames, "combat_loop"))
+                    return Collect(new[] { "combat_loop", "default" }.Where(id => Playable(merchantFrames, id)),
+                        id => (id == "combat_loop" ? Lang.Text("战斗待机") : Lang.Text("完整展示"), Motion.None),
+                        id => new SpriteTrack(body, [id], merchant));
             }
-            // Some skins replace the body with a sibling. Limit discovery to
-            // the displayed skin to avoid targeting a weapon or particle rig.
-            if (body.Visuals is { } visuals)
+            catch (Exception error)
             {
-                foreach (var node in visuals.FindChildren("*", "Node2D", true, false).OfType<Node2D>())
-                {
-                    if (!PreviewVisible(node)) continue;
-                    if (node.GetClass() == "SpineSprite" && node.Name.ToString().StartsWith("CustomSkinSpine_", StringComparison.Ordinal))
-                    {
-                        var skin = new MegaSprite(node);
-                        if (SpineClips(body, skin) is { Length: > 0 } found) return found;
-                    }
-                    if (node is AnimatedSprite2D { SpriteFrames: { } sheet } anim &&
-                        (body.Body?.IsAncestorOf(node) == true || node.GetParent() == visuals) &&
-                        sheet.GetAnimationNames().Any(name => name.StartsWith("idle", StringComparison.OrdinalIgnoreCase)))
-                        return SpriteClips(body, anim);
-                }
+                // An unavailable custom adapter need not disable the visible
+                // Spine or sprite sheet that another provider just installed.
+                Plugin.Log.Warn("读取外观动作失败 " + error.GetBaseException().Message);
             }
+            return VisibleRigClips(body);
         }
         catch (Exception error) { Plugin.Log.Warn("读取外观动作失败 " + error.GetBaseException().Message); }
         return [];

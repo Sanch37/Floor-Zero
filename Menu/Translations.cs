@@ -7,6 +7,16 @@ internal static partial class Lang
     // The key is the Simplified Chinese source template, including format placeholders.
     private static readonly Dictionary<string, (string Traditional, string English)> Catalog = new()
     {
+        ["受击目标  {0}/{1}  {2}"] = ("受擊目標  {0}/{1}  {2}", "Target  {0}/{1}  {2}"),
+        ["左键点怪物指定受击目标。重叠时用箭头切换，不会造成伤害。"] = ("左鍵點怪物指定受擊目標。重疊時用箭頭切換，不會造成傷害。", "Click a monster to target it. Use the arrows if monsters overlap. Previews deal no damage."),
+        ["复制缺失清单"] = ("複製缺失清單", "Copy missing IDs"),
+        ["缺失清单已复制"] = ("缺失清單已複製", "Missing IDs copied"),
+        ["缺少 {0} 项内容，首项为{1} {2}"] = ("缺少 {0} 項內容，首項為{1} {2}", "{0} missing entries. First missing {1} {2}"),
+        ["正在读取预设…"] = ("正在讀取預設…", "Reading presets…"),
+        ["未修改的缺失内容会保留。"] = ("未修改的缺失內容會保留。", "Unedited missing content will be kept."),
+        ["等待战斗结算"] = ("等待戰鬥結算", "Waiting for combat to finish"),
+        ["临时换景不可用，请勿在训练中更改背景"] = ("臨時換景不可用，請勿在訓練中更改背景", "Temporary backgrounds unavailable. Avoid changing backgrounds during practice."),
+        ["事件背景适配不可用，部分场景可能沿用原背景"] = ("事件背景適配不可用，部分場景可能沿用原背景", "Event backgrounds unavailable. Some scenes may keep their original backdrop."),
         ["这只怪物无法单独使用该外观"] = ("這隻怪物無法單獨使用該外觀", "This skin cannot be applied to this monster individually."),
         ["\nCtrl + Z 撤销"] = ("\nCtrl + Z 復原", "\nCtrl + Z to undo"),
         ["\nShift + 左键降级"] = ("\nShift + 左鍵降級", "\nShift-click to downgrade"),

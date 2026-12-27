@@ -14,6 +14,9 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Audio;
+using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
+using MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
@@ -131,7 +134,9 @@ internal static class Arena
                     (e is System.IO.InvalidDataException ? e.Message + "，" : "") + Lang.Text("暂用角色初始构筑");
                 start = start with { Build = null };
             }
-            Lineup = start.Opponents();
+            var opponents = start.Opponents();
+            Lineup = opponents;
+            LineupMap = Presets.ResolveMap(start.Build, opponents);
             Opponent = Lineup[0];
             ArenaUi.Loading(Lang.Text("准备训练场"));
             // We bypass NCharacterSelectScreen.BeginRun, which normally ends
@@ -149,6 +154,8 @@ internal static class Arena
                 warning = Lang.Text("上次未能恢复的构筑已另存到训练预设") + (warning == null ? "" : " · " + warning);
                 Presets.RecoverySaved = false;
             }
+            if (SkinBridge.BackgroundWarning is { } scenery)
+                warning = warning == null ? scenery : warning + "\n" + scenery;
             Notify(warning ?? Lang.Text("点左上头像换人  ·  右键角色或怪物换肤  ·  右侧图鉴换怪"));
         }
         catch (Exception ex)
@@ -431,14 +438,25 @@ internal static class Arena
     public static async Task Exit(bool fromPauseMenu = false)
     {
         if (!Active || _transition) return;
-        // Keep the pause menu as a way out even if a third-party victory
-        // effect is stuck. Its late writes are filtered by training run identity.
-        if (!fromPauseMenu && Settling) { Notify(Lang.Text("战斗正在结算，请稍后再试")); return; }
         _transition = true;
         try
         {
-            ArenaUi.Loading(Lang.Text("离开训练场"));
+            ArenaUi.Loading(Settling ? Lang.Text("等待战斗结算") : Lang.Text("离开训练场"));
             await NextFrame();
+            // The pause screen itself suspends combat. Close only that screen,
+            // with our input curtain already in place, so hooks can finish.
+            if (Active && Settling)
+            {
+                if (fromPauseMenu && NCapstoneContainer.Instance is
+                    { CurrentCapstoneScreen: NCapstoneSubmenuStack menus } container &&
+                    menus.Stack.Peek() is NPauseMenu) container.Close();
+                // A third-party listener can wait indefinitely. Bound this wait
+                // in real time even if combat playback was paused or slowed.
+                long started = System.Environment.TickCount64;
+                while (Active && Settling && System.Environment.TickCount64 - started < 2000)
+                    await NextFrame();
+                if (Active && Settling) Plugin.Log.Warn("等待战斗结算超时，退出训练场");
+            }
             if (Active) await NGame.Instance!.ReturnToMainMenu();
         }
         catch (Exception e)

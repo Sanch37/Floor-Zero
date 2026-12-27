@@ -19,7 +19,8 @@ internal static class InputHooks
             return false;
         }
         if (!Arena.Active) return true;
-        var handled = Presentation.InputEvent(inputEvent) || StageView.Handle(inputEvent) ||
+        var handled = Presentation.InputEvent(inputEvent) || Behaviors.PickPreviewTarget(inputEvent) ||
+            StageView.Handle(inputEvent) ||
             DeckEditing.HandleInput(inputEvent) || (inputEvent switch
         {
             InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false } =>

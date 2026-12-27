@@ -19,6 +19,10 @@ namespace TrainingGround;
 internal static partial class Behaviors
 {
     private static readonly Dictionary<NIntent, IntentBinding> Bindings = new(ReferenceEqualityComparer.Instance);
+    private static NCombatRoom? _intentRoom;
+    private static SceneTree? _intentTree;
+    private static bool _intentsDirty, _intentsEnabled;
+    private static ulong _intentCheckAt;
     private static bool _warned;
 
     private static bool Ready() => Arena.Ready && !Arena.Editing && !Presentation.Capturing && Arena.Player is { } player &&
@@ -48,21 +52,40 @@ internal static partial class Behaviors
         private readonly Control.CursorShape _cursor;
         private Label? _badge;
         private Mode _mode;
-        private bool _pressed;
+        private bool _enabled, _pressed;
 
         internal IntentBinding(NIntent icon, NCreature body)
         {
             Icon = icon;
             _body = body;
             _cursor = icon.MouseDefaultCursorShape;
-            icon.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
             icon.GuiInput += Input;
+        }
+
+        internal bool Attached => GodotObject.IsInstanceValid(Icon) && !Icon.IsQueuedForDeletion() &&
+            Icon.IsInsideTree() && GodotObject.IsInstanceValid(_body) && !_body.IsQueuedForDeletion() &&
+            _body.IsInsideTree() && Icon.GetParent() == _body.IntentContainer;
+
+        internal void Suspend()
+        {
+            _pressed = _enabled = false;
+            if (GodotObject.IsInstanceValid(Icon)) Icon.MouseDefaultCursorShape = _cursor;
+            if (GodotObject.IsInstanceValid(_badge)) _badge!.Hide();
         }
 
         internal void Sync(Mode mode)
         {
             Seen = true;
-            if (mode == _mode) return;
+            bool badgeLive = GodotObject.IsInstanceValid(_badge) && !_badge!.IsQueuedForDeletion();
+            if (_enabled && mode == _mode && (mode == Mode.Automatic || badgeLive)) return;
+            if (!_enabled) Icon.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            _enabled = true;
+            if (!badgeLive) _badge = null;
+            if (_mode == mode && _badge != null && mode != Mode.Automatic)
+            {
+                _badge.Show();
+                return;
+            }
             _mode = mode;
             if (mode == Mode.Automatic)
             {
@@ -89,7 +112,9 @@ internal static partial class Behaviors
             _pressed = false;
             try
             {
-                if (!Ready() || Blocked || !Live(_body) || !Icon.IsVisibleInTree() || PointerOverTip() ||
+                if (!_enabled || !_intentsEnabled || !StageView.IntentsVisible || !Ready() || Blocked ||
+                    !Attached || !Live(_body) || !_body.Entity.IsEnemy || _body.Entity.Monster == null ||
+                    !Icon.IsVisibleInTree() || _body.IntentContainer.Modulate.A < .1f || PointerOverTip() ||
                     !new Rect2(Vector2.Zero, Icon.Size).HasPoint(Icon.GetLocalMousePosition())) return;
                 Icon.AcceptEvent();
                 if (click.Pressed) _pressed = true;
@@ -108,21 +133,32 @@ internal static partial class Behaviors
 
         internal void Detach()
         {
-            if (!GodotObject.IsInstanceValid(Icon)) return;
-            Icon.GuiInput -= Input;
-            Icon.MouseDefaultCursorShape = _cursor;
-            if (GodotObject.IsInstanceValid(_badge))
-            {
-                _badge!.Visible = false;
-                _badge.QueueFree();
-            }
+            Suspend();
+            if (GodotObject.IsInstanceValid(Icon)) Icon.GuiInput -= Input;
+            if (GodotObject.IsInstanceValid(_badge) && !_badge!.IsQueuedForDeletion()) _badge.QueueFree();
         }
     }
 
     private static void UnbindIntents()
     {
+        if (GodotObject.IsInstanceValid(_intentTree))
+        {
+            _intentTree!.NodeAdded -= IntentNodesChanged;
+            _intentTree.NodeRemoved -= IntentNodesChanged;
+        }
+        _intentTree = null;
+        _intentRoom = null;
+        _intentsDirty = _intentsEnabled = false;
+        _intentCheckAt = 0;
         foreach (var binding in Bindings.Values) binding.Detach();
         Bindings.Clear();
+    }
+
+    private static void IntentNodesChanged(Node node)
+    {
+        // Scene callbacks may run while Godot is modifying the child list.
+        // Coalesce the whole batch and reconcile on the next process frame.
+        if (node is NIntent or NCreature) _intentsDirty = true;
     }
 
     internal static void Tick(bool visible)
@@ -130,14 +166,49 @@ internal static partial class Behaviors
         try
         {
             FormationEditor.Tick();
-            // Keep the intent badge mounted during transient damage/effect
-            // resolution. Input() checks Ready again on press and release.
-            if (!visible || Blocked || NCombatRoom.Instance is not { } room ||
-                Arena.Player?.PlayerCombatState?.Phase != PlayerTurnPhase.Play)
+            var room = NCombatRoom.Instance;
+            if (!ReferenceEquals(room, _intentRoom) && _intentRoom != null) UnbindIntents();
+            if (!Arena.Ready || !GodotObject.IsInstanceValid(room) || room!.IsQueuedForDeletion() || !room.IsInsideTree())
             {
-                UnbindIntents();
+                if (_intentRoom != null) UnbindIntents();
                 return;
             }
+            if (!visible || Blocked ||
+                Arena.Player?.PlayerCombatState?.Phase != PlayerTurnPhase.Play)
+            {
+                // Dragging a card, aiming and opening dialogs are temporary.
+                // Keep the original subscription and label, but cancel any press.
+                if (_intentsEnabled)
+                {
+                    _intentsEnabled = false;
+                    foreach (var binding in Bindings.Values) binding.Suspend();
+                }
+                if (_intentsDirty)
+                {
+                    _intentsDirty = false;
+                    foreach (var binding in Bindings.Values)
+                    {
+                        if (binding.Attached) continue;
+                        Bindings.Remove(binding.Icon);
+                        binding.Detach();
+                    }
+                }
+                return;
+            }
+            if (_intentRoom == null)
+            {
+                _intentRoom = room;
+                _intentTree = room.GetTree();
+                _intentTree.NodeAdded += IntentNodesChanged;
+                _intentTree.NodeRemoved += IntentNodesChanged;
+            }
+            // Fades, reused icons and scripted changes to NextMove do not
+            // necessarily enter or leave the tree. Check them at most 5 Hz.
+            var now = Time.GetTicksMsec();
+            if (_intentsEnabled && !_intentsDirty && now < _intentCheckAt) return;
+            _intentsEnabled = true;
+            _intentsDirty = false;
+            _intentCheckAt = now + 200;
             foreach (var binding in Bindings.Values) binding.Seen = false;
             // The room already enumerates its live nodes. Only callbacks holding
             // a node across frames need the additional lookup in Live().
@@ -162,12 +233,13 @@ internal static partial class Behaviors
 
     private static void SyncIntents(NCreature body)
     {
-        if (!VisibleAndAlive(body) || !body.Entity.IsEnemy || body.Entity.Monster is not { } monster ||
-            body.IntentContainer is not { } intents || !intents.IsVisibleInTree() || intents.Modulate.A < .1f)
+        if (!VisibleAndAlive(body) || body.IsQueuedForDeletion() || !body.Entity.IsEnemy || body.Entity.Monster is not { } monster ||
+            body.IntentContainer is not { } intents || !GodotObject.IsInstanceValid(intents) || intents.IsQueuedForDeletion() ||
+            !intents.IsVisibleInTree() || intents.Modulate.A < .1f)
             return;
         for (int i = 0, n = intents.GetChildCount(); i < n; i++)
         {
-            if (intents.GetChild(i) is not NIntent icon || !icon.IsVisibleInTree()) continue;
+            if (intents.GetChild(i) is not NIntent icon || icon.IsQueuedForDeletion() || !icon.IsVisibleInTree()) continue;
             if (!Bindings.TryGetValue(icon, out var binding) || !ReferenceEquals(binding.Body, body))
             {
                 binding?.Detach();
@@ -454,6 +526,7 @@ internal static partial class Behaviors
                 Arena.Notify(Lang.Text("意图已变化，请重新选择"));
                 return;
             }
+            _intentsDirty = true;
             Arena.Notify(name + (mode switch
             {
                 Mode.Pause => Lang.Text("已暂停行动"), Mode.Automatic => Lang.Text("已恢复自主行动"),

@@ -9,7 +9,7 @@ namespace TrainingGround;
 
 internal static partial class Behaviors
 {
-    private sealed class PreviewPlayer
+    private sealed partial class PreviewPlayer
     {
         private const int Width = 1300, Height = 210, Slots = 6;
         private static readonly double[] Rates = [.1, .25, .5, 1, 2];
@@ -29,8 +29,6 @@ internal static partial class Behaviors
         private (int Slot, PreviewClock Clock)? _finishedDeath;
         private int _deathSlot = -1;
         private ulong _lastTick;
-        private ulong _retryAt;
-        private int _retries;
         private double _rate;
         private bool _loop;
         private NCreature Actor => _actors[_index];
@@ -128,12 +126,13 @@ internal static partial class Behaviors
             }
             _slider.DragStarted += () => { if (Clock is { } c) Seek(c.Position); };
             _slider.ValueChanged += Seek;
+            InitTargets();
             Select(0);
         }
 
-        private Button Arrow(int x, int y, int direction, Action action)
+        private Button Arrow(int x, int y, int direction, Action action, Control? parent = null)
         {
-            var button = ActionButton(_bar, "", x, y, 43, 43, action);
+            var button = ActionButton(parent ?? _bar, "", x, y, 43, 43, action);
             button.AddChild(new Line2D
             {
                 Width = 3.5f, DefaultColor = Gold, Antialiased = true, Position = new Vector2(21, 21),
@@ -167,6 +166,7 @@ internal static partial class Behaviors
         {
             if (GodotObject.IsInstanceValid(_window)) _window!.FocusExited -= PauseOnFocusLoss;
             _window = null;
+            StopDiscovery();
             Stop();
         }
 
@@ -180,9 +180,8 @@ internal static partial class Behaviors
             string name = entity.Player is { } player ? SelectionUi.NameOf(player.Character) :
                 entity.Monster is { } monster ? SelectionUi.NameOf(monster) : Lang.Text("伙伴");
             _name.Text = $"{_index + 1}/{_actors.Length}　{name}";
-            _actions = Clips(Actor);
-            _retries = 0;
-            _retryAt = Time.GetTicksMsec() + 250;
+            DiscoverActions();
+            UpdateTargetLabel();
             Render();
         }
 
@@ -250,6 +249,7 @@ internal static partial class Behaviors
 
         private void Progress()
         {
+            if (Presentation.Hidden) return;
             var c = Clock;
             var progress = (c?.Position ?? 0, c?.Duration ?? -1, c?.Playing == true, Lang.Code);
             if (_lastProgress == progress) return;
@@ -272,14 +272,14 @@ internal static partial class Behaviors
                 _deathSlot = _actions[k].Kind == Motion.Death ? k : -1;
                 _track.Clock.Rate = _rate;
                 _track.Clock.Loop = _deathSlot < 0 && _loop;
-                _effects.Prepare(Actor, _actors, _actions[k].Kind, _track);
+                _effects.Prepare(Actor, Opponent(), _actions[k].Kind, _track);
                 _lastTick = Time.GetTicksUsec();
             }
             catch (Exception e)
             {
                 Stop();
                 // An outfit may have changed its pose group since this list opened.
-                _actions = Clips(Actor);
+                DiscoverActions();
                 Plugin.Log.Warn("未能开始动作预览 " + e.Message);
                 Arena.Notify(Lang.Text("当前外观暂时无法播放这个动作，请等到待机后再试"));
             }
@@ -343,16 +343,14 @@ internal static partial class Behaviors
         internal bool Update()
         {
             if (!Live(Actor) || !Surface.IsInsideTree()) return false;
-            _bar.Visible = !Presentation.Hidden;
-            // Skin Changer can attach the replacement after the first frame.
-            // Only retry empty lists, and never rebuild a running preview.
-            if (_actions.Length == 0 && _retries < 3 && Time.GetTicksMsec() >= _retryAt)
+            bool showControls = !Presentation.Hidden;
+            if (_bar.Visible != showControls)
             {
-                _retries++;
-                _retryAt = Time.GetTicksMsec() + 400;
-                _actions = Clips(Actor);
-                if (_actions.Length != 0) Render();
+                _bar.Visible = showControls;
+                if (showControls) Progress();
             }
+            TickTarget();
+            RefreshActionsIfNeeded();
             if (_track == null) return true;
             // Keep the final pose for a rendered frame. Seeking to the end by
             // hand stays paused there, so it can still be inspected frame by frame.

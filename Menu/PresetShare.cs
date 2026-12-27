@@ -52,13 +52,9 @@ internal static partial class Presets
             data.DifficultyIndex is < 0 or > Difficulty.Dread || data.Dominions.Length > 1 ||
             data.Dominions.Length > 0 && data.DifficultyIndex != Difficulty.Dread)
             throw new InvalidDataException(Lang.Text("预设名称、难度或支配无效"));
-        if (data.Dominions is [var id] && !Difficulty.Choices.Any(c => c.Id == id))
-            throw Missing(Lang.Text("支配"), id);
-        var picks = ResolveLineup(data);
+        _ = LineupIds(data);
         var saved = PublicInventory(data.Inventory).Deserialize(JsonSerializationUtility.GetTypeInfo<SerializablePlayer>())
             ?? throw new InvalidDataException(Lang.Text("缺少角色配置"));
-        var hero = Arena.Heroes.FirstOrDefault(h => h.Id == saved.CharacterId)
-            ?? throw Missing(Lang.Text("角色"), saved.CharacterId?.Entry);
         if (saved.MaxHp is < 1 or > 1000000 || saved.MaxEnergy is < 0 or > 9999 ||
             saved.Gold < 0 || saved.MaxPotionSlotCount is < 0 or > 128 || saved.BaseOrbSlotCount is < 0 or > 128 ||
             saved.Deck == null || saved.Relics == null || saved.Potions == null ||
@@ -69,7 +65,8 @@ internal static partial class Presets
             saved.Deck.Sum(c => c.CurrentUpgradeLevel) > 10000)
             throw new InvalidDataException(Lang.Text("预设中的物品或数值无效"));
 
-        CheckItems(saved);
+        var hero = CheckContents(saved, data);
+        var picks = ResolveLineup(data);
         // Fill private fields from a new local player. Never load the current
         // run or change its selected difficulty as a side effect of importing.
         var clean = Player.CreateForNewRun(hero, SaveManager.Instance.GenerateUnlockStateFromProgress(), 1UL).ToSerializable();

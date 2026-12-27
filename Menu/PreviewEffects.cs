@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
@@ -48,7 +47,7 @@ internal static partial class Behaviors
         private static bool Offensive(Motion kind) =>
             kind is Motion.Strike or Motion.Heavy or Motion.Double or Motion.Shiv or Motion.Punch or Motion.Bite;
 
-        internal void Prepare(NCreature actor, NCreature[] actors, Motion kind, PreviewTrack track)
+        internal void Prepare(NCreature actor, NCreature? opponent, Motion kind, PreviewTrack track)
         {
             _actor = actor;
             _kind = kind;
@@ -57,10 +56,7 @@ internal static partial class Behaviors
             double duration = track.Clock.Duration;
             PreviewTiming? custom = track.Timing is { } cue && cue.Fits(duration) ? cue : null;
             _hitsOpponent = Offensive(kind) || custom?.HitsOpponent == true;
-            _target = !_hitsOpponent ? actor : actor.Entity.IsEnemy
-                ? actors.FirstOrDefault(n => Live(n) && n.Entity == Arena.Player?.Creature)
-                : actors.FirstOrDefault(n => Live(n) && n.Entity.IsEnemy && n.Entity.Monster?.Id == Arena.Opponent?.Id)
-                    ?? actors.FirstOrDefault(n => Live(n) && n.Entity.IsEnemy);
+            _target = _hitsOpponent ? opponent : actor;
             if (custom is { } timing)
             {
                 _timing = timing;
@@ -81,7 +77,16 @@ internal static partial class Behaviors
                     delay = MonsterPreviewTiming.Impact(monster, track.Clip) ?? delay;
             }
             catch (Exception ex) { Warn(ex); }
-            _timing = PreviewTiming.ForDelay(delay, duration, kind == Motion.Double);
+            int hits = _hitsOpponent ? MonsterPreviewTiming.HitCount(actor.Entity.Monster, track.Clip) : 1;
+            _timing = PreviewTiming.ForHits(delay, duration, hits);
+        }
+
+        internal void Retarget(NCreature? target)
+        {
+            if (!_hitsOpponent || _target == target) return;
+            Clear();
+            _target = target;
+            Review();
         }
 
         internal void SyncAudio(PreviewClock clock)
@@ -121,7 +126,7 @@ internal static partial class Behaviors
                 // opening sound of the next loop may belong to the same frame.
                 hits = Emit(_actor, target, window.Tail);
                 if (hits > 0)
-                    _carriedFlashAge = window.LoopDuration - Math.Max(_timing.Impact, _timing.Second);
+                    _carriedFlashAge = window.LoopDuration - _timing.Last;
             }
             hits += Emit(_actor, target, window.Head);
             if (Visuals && target != null)
@@ -233,7 +238,7 @@ internal static partial class Behaviors
 
         private void Show(NCreature target, double time, int hits)
         {
-            double elapsed = time - (_timing.Second >= 0 && time >= _timing.Second ? _timing.Second : _timing.Impact);
+            double elapsed = _timing.Elapsed(time);
             if (elapsed >= 0) _carriedFlashAge = null;
             else if (_carriedFlashAge is { } age) elapsed = age + time;
             if (_flash != null)
@@ -284,8 +289,7 @@ internal static partial class Behaviors
 
         private void SyncSparks(NCreature target, double time, PreviewWindow window, double offset, bool seek)
         {
-            Sync(_timing.Impact);
-            Sync(_timing.Second);
+            for (int i = 0; i < _timing.Count; ++i) Sync(_timing.At(i));
 
             void Sync(double marker)
             {

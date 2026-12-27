@@ -1,9 +1,76 @@
+using System;
+using System.Reflection;
+using MegaCrit.Sts2.Core.Entities.Ascension;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Runs;
 
 namespace TrainingGround;
 
 internal static class MonsterPreviewTiming
 {
+    // Use a cue for each hit that shares ONE animation. Don't repeat attacks
+    // where the combat command would restart the clip on every strike.
+    internal static int HitCount(MonsterModel? monster, string clip)
+    {
+        if (monster != null && monster.GetType().Assembly == typeof(MonsterModel).Assembly)
+        {
+            int hits = (monster.GetType().Name, clip) switch
+            {
+                ("FakeMerchantMonster", "attack_multi") => 8,
+                ("Seapunk", "attack_multi") or ("PhrogParasite", "attack") => 4,
+                ("TurretOperator", "attack") => 5,
+                ("PhantasmalGardener", "attack_multi") or ("InfestedPrism", "attack_double") or
+                ("Inklet", "attack_fast") or ("KnowledgeDemon", "attack_heavy") or
+                ("SpectralKnight", "attack_flame") or
+                ("HauntedShip" or "TerrorEel" or "HunterKiller" or "Toadpole", "attack_triple") => 3,
+                ("Axebot" or "BowlbugSilk" or "TheLost", "attack") or ("FlailKnight", "attack_flail") or
+                ("KinFollower", "attack_boomerang") or ("TheInsatiable", "attack_thrash") or
+                ("VineShambler", "attack_swipe") => 2,
+                ("Entomancer", "attack_ranged") => DeadlyEnemies() ? 8 : 7,
+                ("Exoskeleton", "attack") => DeadlyEnemies() ? 4 : 3,
+                ("TestSubject", "attack_double1" or "attack_double2") => ClawCount(monster),
+                ("TestSubject", "attack_double3") => 3,
+                _ => 0
+            };
+            if (hits > 0) return hits;
+        }
+        return NamedHits(clip[(clip.LastIndexOf('/') + 1)..].ToLowerInvariant().Replace('-', '_'));
+    }
+
+    private static bool DeadlyEnemies() =>
+        new AscensionManager(Difficulty.Mode, Difficulty.Level).HasLevel(AscensionLevel.DeadlyEnemies);
+
+    // This move gains one hit each time it is used. Read only the live counter,
+    // never the move script or the combat RNG. The last phase always hits three times.
+    private static int ClawCount(MonsterModel monster)
+    {
+        int extra = monster.GetType().GetField("_extraMultiClawCount",
+            BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(monster) is int value ? value : 0;
+        return (Difficulty.Ascension == Difficulty.Dread ? 4 : 3) + Math.Clamp(extra, 0, 12);
+    }
+
+    // An unqualified "attack_2" is commonly a variant, not a hit count.
+    internal static int NamedHits(string key)
+    {
+        if (key is "双击" or "二连击" or "连击") return 2;
+        if (key is "三连击" or "三连斩") return 3;
+        if (key is "四连击" or "四连斩") return 4;
+        if (key.Contains("hurt") || key.StartsWith("hit_", StringComparison.Ordinal)) return 1;
+        if (!key.Contains("attack") && !key.Contains("hit") && !key.Contains("strike") &&
+            !key.Contains("slash")) return 1;
+        int last = key.LastIndexOf('_') + 1;
+        ReadOnlySpan<char> suffix = key.AsSpan(last);
+        if (suffix.StartsWith("x") && int.TryParse(suffix[1..], out int times) && times is >= 2 and <= 16)
+            return times;
+        if (suffix.EndsWith("hits") && int.TryParse(suffix[..^4], out int number) && number is >= 2 and <= 16)
+            return number;
+        if (key.Contains("double")) return 2;
+        if (key.Contains("triple")) return 3;
+        if (key.Contains("quad")) return 4;
+        if (key.Contains("multi")) return 3;
+        return 1;
+    }
+
     // v0.115.0, seconds on the clip's own clock. Match GenerateAnimator's
     // exact clip to the first hit of a standard-speed WithAttackerAnim.
     // Shared clips with different delays (e.g. SoulNexus attack) stay unknown.

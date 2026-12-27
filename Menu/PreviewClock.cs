@@ -5,15 +5,34 @@ namespace TrainingGround;
 // Positions in the sampled clip, in seconds. Only PreviewClock applies speed.
 internal readonly record struct PreviewTiming(double Start, double Impact, double Second = -1, bool HitsOpponent = false)
 {
-    internal bool Fits(double duration) => Start >= 0 && Start <= Impact && Impact <= duration &&
-        (Second == -1 || Second > Impact && Second <= duration);
+    private double[]? Later { get; init; }
+    internal int Count => Second < 0 ? 1 : 2 + (Later?.Length ?? 0);
+    internal double At(int i) => i switch { 0 => Impact, 1 => Second, _ => Later![i - 2] };
+    internal double Last => At(Count - 1);
+    internal double Elapsed(double time)
+    {
+        for (int i = Count - 1; i > 0; --i)
+            if (time >= At(i)) return time - At(i);
+        return time - Impact;
+    }
 
-    internal static PreviewTiming ForDelay(double delay, double duration, bool multiple)
+    internal bool Fits(double duration) => Start >= 0 && Start <= Impact && Impact <= duration &&
+        (Second == -1 || Second > Impact && Last <= duration);
+
+    // Native damage waits 0.20s at standard speed. Compress the interval for
+    // shorter replacement clips without moving the first contact backwards.
+    internal static PreviewTiming ForHits(double delay, double duration, int count)
     {
         if (!double.IsFinite(delay) || delay < 0 || delay >= duration)
             delay = Math.Min(.30, duration * .55);
-        double second = multiple ? Math.Min(delay + .25, duration * .8) : -1;
-        return new(0, delay, second > delay ? second : -1);
+        count = Math.Clamp(count, 1, 16);
+        if (count == 1) return new(0, delay);
+        double end = duration * (count == 2 ? .8 : .94);
+        double spacing = Math.Min(.20, (end - delay) / (count - 1));
+        if (spacing <= 0) return new(0, delay);
+        double[]? later = count > 2 ? new double[count - 2] : null;
+        for (int i = 2; i < count; i++) later![i - 2] = delay + i * spacing;
+        return new(0, delay, delay + spacing) { Later = later };
     }
 }
 
@@ -24,8 +43,14 @@ internal readonly record struct PreviewWindow(double From, double To, double Loo
     internal bool Crossed(double seconds) => To > From && seconds >= 0 &&
         (From < seconds && seconds <= To || LoopDuration > 0 && LoopDuration + seconds <= To);
 
-    internal int Impacts(PreviewTiming timing) =>
-        (Crossed(timing.Impact) ? 1 : 0) + (Crossed(timing.Second) ? 1 : 0);
+    internal int Impacts(PreviewTiming timing)
+    {
+        if (To <= From) return 0;
+        int hits = 0;
+        for (int i = 0; i < timing.Count; ++i)
+            if (Crossed(timing.At(i))) ++hits;
+        return hits;
+    }
 
     // Finish the previous cycle before playing the new one. A very short
     // animation can wrap many times in one frame. Only replay the latest
