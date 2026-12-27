@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text.Json;
 using Godot;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Dread;
+using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
 using static TrainingGround.ArenaUi;
@@ -18,7 +20,8 @@ internal static partial class Presets
     // copy so replacing a slot or deleting a preset never silently changes it.
     private static string Storage => ProjectSettings.GlobalizePath("user://TrainingGround");
     private static string Slot(bool second) => Path.Combine(Storage, second ? "build-b.json" : "build-a.json");
-    private static string StartFile => Path.Combine(Storage, "start.json");
+    internal static string StartFile => Path.Combine(Storage, "start.json");
+    private const int DefaultLevel = 10;
 
     internal static void WriteLocal(string path, string json)
     {
@@ -51,13 +54,63 @@ internal static partial class Presets
         }
     }
 
+    // A menu hover only needs the saved names and IDs. Skip the inventory and
+    // battlefield, and leave encounter eligibility to the editor and actual start.
+    internal sealed record StartPreview(CharacterModel Character, int Level, string? BuildName, string Detail)
+    {
+        private sealed record BuildLabel(string? Name);
+        private sealed record Header(string? Hero, string[]? Enemies, int Level, BuildLabel? Build, string[]? Dominions);
+
+        internal static StartPreview Read(Stream? stream)
+        {
+            Header? saved = null;
+            if (stream != null)
+            {
+                try { saved = JsonSerializer.Deserialize<Header>(stream, Options); }
+                catch (JsonException) { }
+            }
+            if (saved == null)
+            {
+                string detail = stream == null && ModelDb.GetByIdOrNull<MonsterModel>(ModelDb.GetId<BattleFriendV3>()) is { } enemy
+                    ? Lang.Text("对手　") + SelectionUi.NameOf(enemy)
+                    : Lang.Text("开场设置不可用，暂用默认配置");
+                return new(Arena.Heroes.First(), DefaultLevel, null, detail);
+            }
+
+            var hero = Arena.Heroes.FirstOrDefault(h => h.Id.Entry == saved.Hero);
+            bool validLevel = saved.Level is >= 0 and <= Difficulty.Dread;
+            string DetailText()
+            {
+                if (hero == null) return Missing(Lang.Text("角色"), saved.Hero).Message;
+                if (saved.Enemies is not { Length: > 0 } ids) return Lang.Text("未设置对手");
+                if (ids.Length > BattleRules.MaxPicks) return ShortenedLineup;
+                MonsterModel? first = null;
+                foreach (var id in ids)
+                {
+                    if (Lookup<MonsterModel>(id) is not { } monster) return Missing(Lang.Text("怪物"), id).Message;
+                    first ??= monster;
+                }
+                if (!validLevel) return Lang.Text("开场难度无效，暂用进阶 10");
+                if (saved.Dominions is { Length: > 0 } powers && (saved.Level != Difficulty.Dread ||
+                    powers.Length > 1 || Lookup<DominionModel>(powers[0]) == null))
+                    return Missing(Lang.Text("支配"), powers[0]).Message;
+                return Lang.Text("对手　") + OpponentName(first!, ids.Length);
+            }
+            return new(hero ?? Arena.Heroes.First(), validLevel ? saved.Level : DefaultLevel,
+                hero == null ? null : saved.Build?.Name, DetailText());
+        }
+
+        private static T? Lookup<T>(string? id) where T : AbstractModel =>
+            string.IsNullOrEmpty(id) ? null : ModelDb.GetByIdOrNull<T>(new ModelId(ModelId.SlugifyCategory<T>(), id));
+    }
+
     internal sealed record StartConfig(string Hero, string[] Enemies, int Level, Data? Build, string[]? Dominions = null)
     {
         internal static StartConfig Default()
         {
-            var enemy = BattleRules.Monsters.FirstOrDefault(m => m is MegaCrit.Sts2.Core.Models.Monsters.BattleFriendV3)
+            var enemy = BattleRules.Monsters.FirstOrDefault(m => m is BattleFriendV3)
                 ?? BattleRules.Monsters.First(m => !BattleRules.IsGroup(m));
-            return new(Arena.Heroes.First().Id.Entry, [enemy.Id.Entry], 10, null);
+            return new(Arena.Heroes.First().Id.Entry, [enemy.Id.Entry], DefaultLevel, null);
         }
 
         [System.Text.Json.Serialization.JsonIgnore]

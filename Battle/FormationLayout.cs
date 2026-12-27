@@ -24,7 +24,7 @@ internal static partial class BattleRules
     [HarmonyPrefix, HarmonyPatch(typeof(NCombatRoom), nameof(NCombatRoom.AddCreature))]
     private static void EnsureMarker(NCombatRoom __instance, Creature creature, Control ____enemyContainer)
     {
-        if (!creature.IsEnemy || creature.SlotName is not { } slot || PlanFor(creature) == null) return;
+        if (!Arena.Active || !creature.IsEnemy || creature.SlotName is not { } slot || PlanFor(creature) == null) return;
         if (string.IsNullOrEmpty(slot)) { creature.SlotName = null; return; }
         var markers = (Control?)SlotContainer.GetValue(__instance);
         if (markers == null)
@@ -41,10 +41,12 @@ internal static partial class BattleRules
     // A mixed room can contain both slotted and free-standing units. The stock
     // passes assume every creature uses the same scheme; layout after randomization.
     [HarmonyPrefix, HarmonyPatch(typeof(NCombatRoom), "PositionCreaturesWithSlots")]
-    private static bool MixedSlots(List<NCreature> creatures) => PlanFor(creatures.FirstOrDefault()?.Entity) == null;
+    private static bool MixedSlots(List<NCreature> creatures) =>
+        !Arena.Active || PlanFor(creatures.FirstOrDefault()?.Entity) == null;
 
     [HarmonyPrefix, HarmonyPatch(typeof(NCombatRoom), "PositionEnemies")]
-    private static bool MixedAutomatic(List<NCreature> creatures) => PlanFor(creatures.FirstOrDefault()?.Entity) == null;
+    private static bool MixedAutomatic(List<NCreature> creatures) =>
+        !Arena.Active || PlanFor(creatures.FirstOrDefault()?.Entity) == null;
 
     // StageView temporarily restores the unzoomed camera in its earlier prefix.
     [HarmonyPrefix, HarmonyPriority(Priority.Last), HarmonyPatch(typeof(NCombatRoom), "AdjustCreatureScaleForAspectRatio")]
@@ -63,7 +65,7 @@ internal static partial class BattleRules
     {
         // Initial AddCreature calls happen before _Ready finishes and before
         // SetUpCombat. Only live reinforcements need an immediate reflow here.
-        if (creature.IsEnemy && __instance.IsNodeReady() && PlanFor(creature) is { } plan)
+        if (Arena.Active && creature.IsEnemy && PlanFor(creature) is { } plan && __instance.IsNodeReady())
             Layout(__instance, plan);
     }
 

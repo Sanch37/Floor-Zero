@@ -5,8 +5,6 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
-using MegaCrit.Sts2.Core.Nodes.CommonUi;
-using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu;
 using MegaCrit.Sts2.Core.Platform;
@@ -126,44 +124,8 @@ internal static class TrainingHooks
         if (__instance.FindChild("GiveUp", true, false) is Control giveUp) giveUp.Visible = false;
     }
 
-    [HarmonyPrefix, HarmonyPatch(typeof(NGame), nameof(NGame._Input))]
-    internal static bool HandleTrainingInput(NGame __instance, InputEvent inputEvent)
-    {
-        if (!Arena.Active && StartMenu.Editing && inputEvent is InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false } &&
-            StartMenu.Escape())
-        {
-            __instance.GetViewport().SetInputAsHandled();
-            return false;
-        }
-        if (!Arena.Active) return true;
-        var handled = Presentation.InputEvent(inputEvent) || StageView.Handle(inputEvent) ||
-            DeckEditing.HandleInput(inputEvent) || (inputEvent switch
-        {
-            InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false } =>
-                DrawPicker.Cancel() || ArenaUi.HandleEscape(),
-            InputEventMouseButton { ButtonIndex: MouseButton.Right } click when !Presentation.Capturing =>
-                RelicMenu.RightClick(__instance, click) || DrawPicker.RightClick(__instance, click) ||
-                HandSwap.RightClick(__instance, click) || ArenaInput.RightClick(__instance, click),
-            _ => false
-        });
-        if (!handled) return true;
-        __instance.GetViewport().SetInputAsHandled();
-        return false;
-    }
-
-    // Keep search text and navigation inside the gallery. Other screens
-    // (including native relic pickers) get normal input as soon as it closes.
-    [HarmonyPrefix, HarmonyPatch(typeof(NInputManager), nameof(NInputManager._UnhandledKeyInput))]
-    internal static bool Keyboard() => !StartMenu.Editing && (!Arena.Active || !(ArenaUi.Modal || Presentation.Capturing));
-
-    [HarmonyPrefix, HarmonyPatch(typeof(NInputManager), nameof(NInputManager._UnhandledInput))]
-    internal static bool Controller() => !StartMenu.Editing && (!Arena.Active || !(ArenaUi.Modal || Presentation.Capturing));
-
     [HarmonyPrefix, HarmonyPatch(typeof(NPlayerHand), nameof(NPlayerHand._UnhandledInput))]
     internal static bool Hand() => !Arena.Active || !(ArenaUi.Modal || Presentation.Capturing);
-
-    [HarmonyPrefix, HarmonyPatch(typeof(NHotkeyManager), nameof(NHotkeyManager._UnhandledInput))]
-    internal static bool Hotkeys() => !Arena.Active || !(ArenaUi.Modal || Presentation.Capturing);
 
     // The transition is covered by our own blocking curtain. Avoid playing
     // the act and room fades in succession on every character change.
@@ -175,10 +137,4 @@ internal static class TrainingHooks
 
     [HarmonyPostfix, HarmonyPatch(typeof(RunManager), nameof(RunManager.CleanUp))]
     internal static void CleanUp() => Arena.OnCleanUp();
-
-    [HarmonyPrefix, HarmonyPatch(typeof(NMainMenu), nameof(NMainMenu._Ready))]
-    internal static void Menu()
-    {
-        if (Arena.Active) Arena.Release();
-    }
 }

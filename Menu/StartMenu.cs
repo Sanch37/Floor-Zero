@@ -16,6 +16,7 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
 {
     private static StartMenu? _active;
     private Control? _tip, _dialog;
+    private MenuModal? _modal;
     private readonly record struct TipStamp(long Modified, long Length, string? Language);
     private TipStamp? _tipStamp;
     private StartConfig _draft = null!;
@@ -82,14 +83,14 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         {
             // Configuration is a standalone snapshot. Only read it again
             // when it changes, the UI language changes or the dialog opens.
-            var file = new System.IO.FileInfo(ProjectSettings.GlobalizePath("user://TrainingGround/start.json"));
+            var file = new System.IO.FileInfo(StartFile);
             var stamp = new TipStamp(file.Exists ? file.LastWriteTimeUtc.Ticks : 0,
                 file.Exists ? file.Length : -1, LocManager.Instance?.Language);
             if (_tipStamp != stamp || !GodotObject.IsInstanceValid(_tip))
             {
                 DropTip();
-                var start = StartConfig.Load(out var warning);
-                BuildTip(start, warning);
+                using var stream = file.Exists ? file.OpenRead() : null;
+                BuildTip(StartPreview.Read(stream));
                 _tipStamp = stamp;
             }
             var label = entry.GetChild<Label>(0);
@@ -102,7 +103,7 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         catch (Exception e) { DropTip(); Plugin.Log.Warn("无法显示开场信息 " + e.Message); }
     }
 
-    private void BuildTip(StartConfig start, string? warning)
+    private void BuildTip(StartPreview start)
     {
         var tip = new Panel { Name = "FloorZeroInfo", Theme = ArenaStyle.CreateTheme(),
             MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 17, Size = new(430, 195) };
@@ -115,19 +116,19 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         Place(tip, new TextureRect { Texture = Portrait(hero), MouseFilter = Control.MouseFilterEnum.Ignore,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered },
             26, 57, 34, 34);
-        Text(tip, NameOf(hero) + "　·　" + (start.Build?.Name ?? Lang.Text("初始构筑")), 68, 53, 337, 41, 21, Cream);
-        Text(tip, warning ?? (Lang.Text("对手　") + start.EnemyTitle()), 26, 93, 378, 38, 21, Cream);
+        Text(tip, NameOf(hero) + "　·　" + (start.BuildName ?? Lang.Text("初始构筑")), 68, 53, 337, 41, 21, Cream);
+        Text(tip, start.Detail, 26, 93, 378, 38, 21, Cream);
         Text(tip, Lang.Text("右键进行默认开场设置"), 26, 138, 378, 39, 21, Aqua);
     }
 
     private static Button Choose(Control host, string text, int x, int y, int w, int h, Action click, bool accent = false)
     {
-        var b = new Button { Text = text, ClipText = true, FocusMode = Control.FocusModeEnum.None,
+        var b = new Button { Text = text, ClipText = true, FocusMode = Control.FocusModeEnum.All,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         ArenaStyle.StyleButton(b, accent, w, h);
         b.Pressed += () =>
         {
-            if (_active is not { } ui || !b.IsVisibleInTree() || b.IsQueuedForDeletion()) return;
+            if (_active is not { } ui || SettingsWindow.Opened || !b.IsVisibleInTree() || b.IsQueuedForDeletion()) return;
             try { click(); }
             catch (Exception ex) { ui._hint.Text = ex.GetBaseException().Message; Plugin.Log.Warn("开场设置 " + ex.Message); }
         };
@@ -136,6 +137,7 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
 
     private void Open()
     {
+        PatchSetup.EnsureInput();
         DropTip();
         _draft = StartConfig.Load(out var warning);
         _active = this;
@@ -154,7 +156,7 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
             435, 91, 507, 48);
         _search.AddThemeStyleboxOverride("normal", Box("091923", "436573"));
         _search.AddThemeStyleboxOverride("focus", Box("091923", "e2be72"));
-        var scroll = Place(panel, new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled },
+        var scroll = Place(panel, new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true },
             435, 155, 507, 365);
         _list = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(_list);
@@ -179,11 +181,18 @@ internal sealed class StartMenu(NMainMenu menu, NMainMenuTextButton entry)
         shade.Resized += () => Center(panel, shade.Size);
         Center(panel, shade.Size);
         SelectTab(0);
+        _modal = MenuModal.Open(menu, shade, _tabs[0]);
     }
 
     private void Close()
     {
-        if (_active == this) _active = null;
+        if (_active == this)
+        {
+            SettingsWindow.Close();
+            _active = null;
+        }
+        _modal?.Close();
+        _modal = null;
         if (GodotObject.IsInstanceValid(_dialog)) { _dialog!.Hide(); _dialog.QueueFree(); }
         _dialog = null;
         _choices.Clear();

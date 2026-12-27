@@ -10,10 +10,13 @@ namespace TrainingGround;
 internal static class SettingsWindow
 {
     private static CanvasLayer? _layer;
-    internal static bool Opened => GodotObject.IsInstanceValid(_layer) && !_layer!.IsQueuedForDeletion();
+    private static MenuModal? _modal;
+    internal static bool Opened => _layer is { } layer && GodotObject.IsInstanceValid(layer) && !layer.IsQueuedForDeletion();
 
     internal static void Close()
     {
+        _modal?.Close();
+        _modal = null;
         if (Opened) { _layer!.Hide(); _layer.QueueFree(); }
         _layer = null;
     }
@@ -23,14 +26,23 @@ internal static class SettingsWindow
         if (Opened || Arena.Busy || Arena.Active || NGame.Instance?.MainMenu is not { } menu) return;
         try
         {
+            PatchSetup.EnsureInput();
             var layer = new CanvasLayer { Name = "FloorZeroPreferences", Layer = 250, ProcessMode = Node.ProcessModeEnum.Always };
             menu.AddChild(layer);
             _layer = layer;
+            layer.TreeExiting += () =>
+            {
+                if (_layer != layer) return;
+                _layer = null;
+                _modal?.Close();
+                _modal = null;
+            };
             var shade = new ColorRect { Theme = ArenaStyle.CreateTheme(), Color = new Color("00070dce"),
                 MouseFilter = Control.MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
             layer.AddChild(shade);
             shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            Build(shade);
+            var first = Build(shade);
+            _modal = MenuModal.Open(menu, shade, first);
         }
         catch (Exception e)
         {
@@ -39,7 +51,7 @@ internal static class SettingsWindow
         }
     }
 
-    private static void Build(Control shade)
+    private static Control Build(Control shade)
     {
         var draft = TrainingPreferences.Read();
         var redraw = new List<Action>();
@@ -86,7 +98,7 @@ internal static class SettingsWindow
             };
             return b;
         }
-        void Toggle(string id, string title, int x, int y, int width, Func<bool> get, Action click)
+        Button Toggle(string id, string title, int x, int y, int width, Func<bool> get, Action click)
         {
             var b = ButtonAt(id, title, x, y, width, 50, () =>
             {
@@ -94,6 +106,7 @@ internal static class SettingsWindow
                 else Change(click);
             });
             redraw.Add(() => { ArenaStyle.TickBox(b, title, get()); b.AddThemeFontSizeOverride("font_size", 20); });
+            return b;
         }
         void Speeds(string label, string id, int y, double[] values, Func<double> get, Action<double> set)
         {
@@ -111,7 +124,7 @@ internal static class SettingsWindow
                 });
             }
         }
-        Toggle("Remember", Lang.Text("记住设置"), 747, 32, 320, () => draft.Enabled, () => draft.Enabled = !draft.Enabled);
+        var remember = Toggle("Remember", Lang.Text("记住设置"), 747, 32, 320, () => draft.Enabled, () => draft.Enabled = !draft.Enabled);
         Toggle("HeroLock", Lang.Text("角色锁血"), 31, 126, 244, () => draft.LockHero, () => draft.LockHero = !draft.LockHero);
         Toggle("EnemyLock", Lang.Text("怪物锁血"), 278, 126, 244, () => draft.LockEnemies, () => draft.LockEnemies = !draft.LockEnemies);
         Toggle("Top", Lang.Text("不休陀螺模式"), 31, 184, 491, () => draft.Top, () => draft.Top = !draft.Top);
@@ -177,5 +190,6 @@ internal static class SettingsWindow
             Close();
         }, true);
         Refresh();
+        return remember;
     }
 }

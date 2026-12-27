@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 namespace TrainingGround;
 
 [HarmonyPatch(typeof(NMainMenu), nameof(NMainMenu._Ready))]
+[HarmonyPatchCategory("Menu")]
 internal static class MainMenuEntry
 {
     private const string ButtonName = "TrainingGroundButton";
@@ -16,6 +17,7 @@ internal static class MainMenuEntry
     [HarmonyPrefix]
     private static void InsertButton(NMainMenu __instance)
     {
+        if (Arena.Active) Arena.Release();
         // A changed menu layout in a newer build must not prevent the native
         // menu from loading.
         try { AddEntry(__instance); SettingsIntegration.Register(); }

@@ -143,6 +143,76 @@ internal static partial class Program
         }
     }
 
+    // Reuse one call site compiled before the first visit to Floor Zero.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static bool PreviewLethal(Creature hero) => hero.LoseHpInternal(60, dryRun: true).killed;
+
+    static void CheckPatchStages(Assembly mod, Type rules)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var setup = mod.GetType("TrainingGround.PatchSetup", true)!;
+        void Install(string method)
+        {
+            var install = setup.GetMethod(method, flags)!;
+            install.Invoke(null, null);
+            install.Invoke(null, null); // Reopening a dialog or training must be idempotent.
+        }
+        MethodInfo[] Installed() => Harmony.GetAllPatchedMethods().SelectMany(target =>
+        {
+            var patches = Harmony.GetPatchInfo(target)!;
+            return patches.Prefixes.Concat(patches.Postfixes).Select(p => p.PatchMethod);
+        }).Where(m => m.Module.Assembly == mod).ToArray();
+
+        Install("EnsureMenu");
+        Check(Installed() is [{ DeclaringType.Name: "MainMenuEntry" }], "only the menu entry runs at startup");
+        Check(PreviewLethal(new Creature(Blank<Player>(), 50, 50)), "pre-training ordinary combat permits lethal hits");
+        Install("EnsureInput");
+        var ui = Installed();
+        Check(ui.Length == 5 && ui.Distinct().Count() == 5 &&
+            ui.All(m => m.DeclaringType!.Name is "MainMenuEntry" or "InputHooks"),
+            "opening settings must not patch combat or saves");
+        var menu = mod.GetType("TrainingGround.StartMenu", true)!;
+        var editing = menu.GetField("_active", flags)!;
+        var input = mod.GetType("TrainingGround.InputHooks", true)!;
+        foreach (bool open in new[] { false, true, false })
+        {
+            editing.SetValue(null, open ? RuntimeHelpers.GetUninitializedObject(menu) : null);
+            foreach (var key in new[] { "Keyboard", "Hotkeys", "Controller" })
+                Check((bool)input.GetMethod(key, flags)!.Invoke(null, key == "Controller" ? [null] : null)! == !open,
+                    key + " must be isolated only while editing");
+        }
+        // Simulate an incompatible game update after some guards have bound.
+        // Rolling back a partial training install must preserve both UI stages.
+        const string failedId = "TrainingGround.Tests.FailedInstall";
+        Action<Harmony> fail = h =>
+        {
+            h.CreateClassProcessor(mod.GetType("TrainingGround.TrainingHooks", true)!).Patch();
+            throw new InvalidOperationException(failedId);
+        };
+        try
+        {
+            setup.GetMethod("Install", flags)!.Invoke(null, [false, failedId, fail]);
+            throw new Exception("failed installation was silently ignored");
+        }
+        catch (TargetInvocationException e) when (e.InnerException?.Message == failedId) { }
+        Check(Installed().Length == ui.Length && ui.ToHashSet().SetEquals(Installed()),
+            "rollback only removes patches belonging to the failed stage");
+        Install("EnsureTraining");
+        var expected = mod.GetTypes().SelectMany(t => t.GetMethods(flags | BindingFlags.Public))
+            .Where(m => m.IsDefined(typeof(HarmonyPrefix)) || m.IsDefined(typeof(HarmonyPostfix))).ToHashSet();
+        var loaded = Installed();
+        Check(loaded.Length == expected.Count && expected.SetEquals(loaded), "each training and menu hook installed exactly once");
+        Console.WriteLine($"Patch stages: 1 menu, {ui.Length} with input, {loaded.Length} with training");
+        // A null room, creature or list would fail immediately if a normal
+        // battle touched any of the scene or layout inputs before the guard.
+        foreach (string name in new[] { "EnsureMarker", "MixedSlots", "MixedAutomatic", "FitSummon" })
+        {
+            var method = rules.GetMethod(name, flags)!;
+            Check(method.Invoke(null, new object?[method.GetParameters().Length]) is null or true,
+                name + " must bypass scene queries outside training");
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Run(Assembly mod)
     {
@@ -153,10 +223,7 @@ internal static partial class Program
         var rules = mod.GetType("TrainingGround.BattleRules", true)!;
         var active = arena.GetField("_originalProgress", BindingFlags.NonPublic | BindingFlags.Static)!;
         var owner = arena.GetField("_owner", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var harmony = new Harmony("local.TrainingGround.OfflineCheck");
-        // Check binding and wrapper generation on the game's CLR without loading scenes.
-        harmony.PatchAll(mod);
-        Check(harmony.GetPatchedMethods().Count() >= 32, "patch registration");
+        CheckPatchStages(mod, rules);
 
         var player = Blank<Player>();
         var fight = Blank<CombatState>();
@@ -188,6 +255,7 @@ internal static partial class Program
         PlaybackChecks(mod, false);
         active.SetValue(null, Blank<ProgressState>());
         Guards(true);
+        Check(!PreviewLethal(hero), "training lock works after ordinary combat has already run");
         PlaybackChecks(mod, true);
         Exercise(hero, enemy, other, ally, rules);
         Catalog(rules);
@@ -1191,9 +1259,10 @@ internal static partial class Program
             .Where(t => !t.IsAbstract && !t.ContainsGenericParameters &&
                 (t.IsSubclassOf(typeof(EncounterModel)) || t.IsSubclassOf(typeof(MonsterModel)) ||
                  t.IsSubclassOf(typeof(ActModel)) || t.IsSubclassOf(typeof(DominionModel)) ||
-                 t.IsSubclassOf(typeof(RunModel))))
+                 t.IsSubclassOf(typeof(RunModel)) || t.IsSubclassOf(typeof(CharacterModel))))
             .ToArray();
         ModelDb.Init(types);
+        StartPreviewChecks(rules.Assembly);
         var enemies = ((System.Collections.Generic.IEnumerable<MonsterModel>)rules.GetProperty("Monsters")!.GetValue(null)!).ToArray();
         Console.WriteLine($"Catalog: {enemies.Length} opponents");
         Check(enemies.Length > 50, "enemy catalog");
@@ -1433,7 +1502,8 @@ internal static partial class Program
                  t.IsSubclassOf(typeof(CardPoolModel)) || t.IsSubclassOf(typeof(RelicPoolModel)) ||
                  t.IsSubclassOf(typeof(PotionPoolModel)) || t.IsSubclassOf(typeof(EnchantmentModel))) &&
                  t.GetConstructor(Type.EmptyTypes) != null).ToArray();
-        ModelDb.Init(official);
+        // Characters were registered with the encounter models for the hover test.
+        ModelDb.Init(official.Where(t => !t.IsSubclassOf(typeof(CharacterModel))).ToArray());
         // Register only the serialized model properties. No multiplayer manager,
         // Godot logger or Steam transport is required by this in-memory test.
         foreach (var t in official) ModelIdSerializationCache.CacheSavedPropertiesForTypeDebug(t);

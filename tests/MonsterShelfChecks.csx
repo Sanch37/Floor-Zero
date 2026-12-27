@@ -7,6 +7,50 @@ using MegaCrit.Sts2.Core.Models;
 
 internal static partial class Program
 {
+    static void StartPreviewChecks(Assembly mod)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        bool Loaded(string owner, string field = "Catalog")
+        {
+            var lazy = mod.GetType("TrainingGround." + owner, true)!.GetField(field, flags)!.GetValue(null)!;
+            return (bool)lazy.GetType().GetProperty("IsValueCreated")!.GetValue(lazy)!;
+        }
+        var type = mod.GetType("TrainingGround.Presets+StartPreview", true)!;
+        var read = type.GetMethod("Read", flags)!;
+        (string Hero, int Level, string? Build, string Detail) Preview(string? json)
+        {
+            using var input = json == null ? null : new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+            var tip = read.Invoke(null, [input])!;
+            object? Get(string name) => type.GetProperty(name)!.GetValue(tip);
+            return (((CharacterModel)Get("Character")!).Id.Entry, (int)Get("Level")!,
+                (string?)Get("BuildName"), (string)Get("Detail")!);
+        }
+        var initial = Preview(null);
+        Check(initial.Hero == "IRONCLAD" && initial.Level == 10 && initial.Build == null &&
+            initial.Detail.Contains("BATTLE_FRIEND_V3"), "menu preview uses the default without loading encounters");
+        const string saved = """
+            {"Hero":"REGENT","Level":4,"Enemies":["CORPSE_SLUG"],"Build":{"Name":"A·构筑","Field":"ignored"}}
+            """;
+        var custom = Preview(saved);
+        Check(custom.Hero == "REGENT" && custom.Level == 4 && custom.Build == "A·构筑" &&
+            custom.Detail.Contains("CORPSE_SLUG"), "menu preview reads displayed fields only");
+        Check(Preview(saved.Replace("CORPSE_SLUG", "CORPSE_SLUG\",\"CORPSE_SLUG")).Detail.Contains("×2"),
+            "menu preview keeps repeated picks");
+        const string dread = """
+            {"Hero":"REGENT","Level":11,"Enemies":["CORPSE_SLUG"],"Dominions":["AEONGLASS_DOMINION"]}
+            """;
+        var dreadTip = Preview(dread);
+        Check(dreadTip.Level == 11 && dreadTip.Detail == custom.Detail,
+            "valid dread dominion keeps the opponent visible without building the boss list");
+        Check(Preview(saved.Replace("CORPSE_SLUG", "CORPSE_SLUG\",\"MISSING_ENEMY")).Detail.Contains("MISSING_ENEMY") &&
+            Preview(saved.Replace("REGENT", "MISSING_HERO")).Detail.Contains("MISSING_HERO") &&
+            Preview(dread.Replace("AEONGLASS_DOMINION", "MISSING_POWER")).Detail.Contains("MISSING_POWER"),
+            "menu preview reports missing mod IDs");
+        Check(Preview("{").Detail.Contains("开场设置不可用"), "broken settings keep a fallback menu preview");
+        Check(!Loaded("BattleRules") && !Loaded("BattleRules", "Roster") && !Loaded("Difficulty"),
+            "first hover leaves monster, encounter and dominion catalogs cold");
+    }
+
     private sealed record SkinFixture(string Id, string[] Assets, bool IsRuntimeProvider = false,
         bool IsBaselinePartOverride = false, bool IsTextOnly = false, bool IsCharacterIconOnly = false,
         bool IsMerchantVariantFallback = false);

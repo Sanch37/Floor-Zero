@@ -78,8 +78,15 @@ static class Verify
         var init = entry.Methods.Single(p => p.Name == name);
         Check(init.IsStatic && !init.HasParameters && init.ReturnType.FullName == "System.Void",
             "Initializer must be a parameterless static void method");
-        Check(Calls(init).Any(c => Key(c) == "Harmony.PatchAll"), "Initializer does not invoke PatchAll");
-        Check(Calls(init).Any(c => Key(c) == "Harmony.UnpatchAll"), "Missing rollback on patch failure");
+        var setup = mod.GetType("TrainingGround.PatchSetup");
+        Check(Calls(init).Any(c => Key(c) == "PatchSetup.EnsureMenu") &&
+            !Calls(init).Any(c => c.Name is "PatchAll" or "EnsureInput" or "EnsureTraining"),
+            "Initializer should only install the menu entry");
+        Check(Calls(setup.Methods.Single(m => m.Name == "Install")).Any(c => Key(c) == "Harmony.UnpatchAll"),
+            "Missing rollback on patch failure");
+        foreach (var dialog in new[] { "StartMenu", "SettingsWindow" })
+            Check(Calls(mod.GetType("TrainingGround." + dialog).Methods.Single(m => m.Name == "Open"))
+                .Any(c => Key(c) == "PatchSetup.EnsureInput"), dialog + " must enable input isolation before opening");
         Console.WriteLine($"{id} {version}, initializer {Key(init)}");
     }
 
@@ -215,6 +222,14 @@ static class Verify
             var move = arena.NestedTypes.Single(t => t.Name.StartsWith("<" + method + ">d__"))
                 .Methods.Single(m => m.Name == "MoveNext");
             Check(Calls(move).Any(c => Key(c) == Key(finish)), $"Restore input after {method}");
+            if (method == "Start")
+            {
+                var steps = Calls(move).Select(Key).ToList();
+                int install = steps.IndexOf("PatchSetup.EnsureTraining");
+                Check(install >= 0 && install < steps.IndexOf("SaveManager.set_Progress")
+                    && install < steps.IndexOf("SkinBridge.EnableCompatibility"),
+                    "Install the training guards before replacing player progress or activating skin integration");
+            }
         }
         var arenaCalls = arena.NestedTypes.SelectMany(t => t.Methods)
             .Concat(arena.Methods).Where(m => m.HasBody).SelectMany(Calls).Select(Key).ToHashSet();
@@ -289,7 +304,7 @@ static class Verify
             Check(busy.Contains(module + ".get_Busy"), "Missing shared edit lock for " + module);
         }
         Check(!ui.Methods.Any(m => m.Name == "Manage"), "Old item management screen still reachable");
-        var input = mod.GetType("TrainingGround.TrainingHooks");
+        var input = mod.GetType("TrainingGround.InputHooks");
         var rightClick = Calls(Method(input, "HandleTrainingInput")).Select(Key).ToList();
         Check(rightClick.Contains("RelicMenu.RightClick") && rightClick.IndexOf("Arena.get_Active") >= 0 &&
             rightClick.IndexOf("Arena.get_Active") < rightClick.IndexOf("RelicMenu.RightClick") &&

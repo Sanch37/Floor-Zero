@@ -4,7 +4,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Godot;
-using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -29,17 +28,14 @@ public static class Plugin
     internal static readonly MegaCrit.Sts2.Core.Logging.Logger Log = new("TrainingGround", LogType.Generic);
     public static void Initialize()
     {
-        var harmony = new Harmony("local.TrainingGround");
         try
         {
             Diagnostics.Attach();
-            harmony.PatchAll(typeof(Plugin).Assembly);
+            PatchSetup.EnsureMenu();
             Log.Info($"TrainingGround {typeof(Plugin).Assembly.GetName().Version?.ToString(3)} ready");
         }
         catch (Exception e)
         {
-            // Never present the menu entry if part of the isolation layer failed to install.
-            harmony.UnpatchAll(harmony.Id);
             Log.Error("TrainingGround disabled: " + e);
         }
     }
@@ -108,6 +104,8 @@ internal static class Arena
             var saves = SaveManager.Instance;
             if (saves.CurrentRunSaveTask is { IsCompleted: false } saving) await saving;
             if (NGame.Instance?.MainMenu == null || RunManager.Instance.IsInProgress) return;
+            // Fail before touching progress, music or the run if any guard cannot bind.
+            PatchSetup.EnsureTraining();
             // ToSerializable alone shares mutable statistics. A JSON round trip
             // creates detached lists and objects even for per-enemy counters.
             var data = JsonSerializationUtility.FromJson<SerializableProgress>(
