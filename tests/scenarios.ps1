@@ -1,5 +1,5 @@
 param(
-    [string]$Mod = (Join-Path $PSScriptRoot '..\release\TrainingGround\TrainingGround.dll'),
+    [string]$Mod = (Join-Path $PSScriptRoot '..\release\FloorZero\FloorZero.dll'),
     [string]$GameDir = 'D:\Steam\steamapps\common\Slay the Spire 2',
     [string]$Compiler = $env:STS2_CSC,
     [string]$Dotnet9 = 'dotnet',

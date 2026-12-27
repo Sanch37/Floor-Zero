@@ -19,8 +19,8 @@ internal static partial class Program
     private static void FormationChecks(Assembly mod, bool things = false)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var rules = mod.GetType("TrainingGround.BattleRules", true)!;
-        var active = mod.GetType("TrainingGround.Arena", true)!.GetField("_originalProgress", flags)!;
+        var rules = mod.GetType("FloorZero.BattleRules", true)!;
+        var active = mod.GetType("FloorZero.Arena", true)!.GetField("_originalProgress", flags)!;
         var oldActive = active.GetValue(null);
         var oldTest = TestMode.IsOn;
         var create = rules.GetMethod("CreateFormation", flags)!;

@@ -22,19 +22,19 @@ internal static partial class Program
     static void MonsterToolsChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var actions = mod.GetType("TrainingGround.Behaviors", true)!;
+        var actions = mod.GetType("FloorZero.Behaviors", true)!;
         var modes = actions.GetNestedType("Mode", BindingFlags.NonPublic)!;
         object? Call(string name, params object?[] args) => actions.GetMethod(name, flags)!.Invoke(null, args);
-        var arena = mod.GetType("TrainingGround.Arena", true)!;
+        var arena = mod.GetType("FloorZero.Arena", true)!;
         var active = arena.GetField("_originalProgress", flags)!;
         var owner = arena.GetField("_owner", flags)!;
-        var lockEnemies = mod.GetType("TrainingGround.BattleRules", true)!.GetProperty("LockEnemies")!;
+        var lockEnemies = mod.GetType("FloorZero.BattleRules", true)!.GetProperty("LockEnemies")!;
         var oldLock = lockEnemies.GetValue(null);
         var cm = CombatManager.Instance;
         var turnField = typeof(CombatManager).GetField("_turnState", BindingFlags.NonPublic | BindingFlags.Instance)!;
         var oldTurn = turnField.GetValue(cm);
         var testing = TestMode.IsOn;
-        var stubs = new Harmony("local.TrainingGround.MonsterPresentation");
+        var stubs = new Harmony("local.FloorZero.MonsterPresentation");
         try
         {
             TestMode.IsOn = true;

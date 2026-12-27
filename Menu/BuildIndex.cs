@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Models;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Presets
 {

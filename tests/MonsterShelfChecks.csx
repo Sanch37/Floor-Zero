@@ -12,10 +12,10 @@ internal static partial class Program
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         bool Loaded(string owner, string field = "Catalog")
         {
-            var lazy = mod.GetType("TrainingGround." + owner, true)!.GetField(field, flags)!.GetValue(null)!;
+            var lazy = mod.GetType("FloorZero." + owner, true)!.GetField(field, flags)!.GetValue(null)!;
             return (bool)lazy.GetType().GetProperty("IsValueCreated")!.GetValue(lazy)!;
         }
-        var type = mod.GetType("TrainingGround.Presets+StartPreview", true)!;
+        var type = mod.GetType("FloorZero.Presets+StartPreview", true)!;
         var read = type.GetMethod("Read", flags)!;
         (string Hero, int Level, string? Build, string Detail) Preview(string? json)
         {
@@ -58,7 +58,7 @@ internal static partial class Program
     static void MonsterShelfChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var shelf = mod.GetType("TrainingGround.MonsterShelf", true)!;
+        var shelf = mod.GetType("FloorZero.MonsterShelf", true)!;
         foreach (int width in new[] { 1440, 1920, 2560 })
         {
             var pos = (Godot.Vector2)shelf.GetMethod("FilterPosition", flags)!
@@ -96,7 +96,7 @@ internal static partial class Program
             "clearing search restores original folds");
         Toggle("密林");
         Check(State("密林") == (false, 0f), "folding restores the unrotated arrow");
-        var catalog = mod.GetType("TrainingGround.MonsterCatalog", true)!;
+        var catalog = mod.GetType("FloorZero.MonsterCatalog", true)!;
         var rows = ((IEnumerable)catalog.GetProperty("Rows", flags)!.GetValue(null)!).Cast<object>().ToArray();
         var rowType = rows[0].GetType();
         MonsterModel Get(object row) => (MonsterModel)rowType.GetProperty("Monster")!.GetValue(row)!;
@@ -139,7 +139,7 @@ internal static partial class Program
               (string)catalog.GetProperty("EventGroup", flags)!.GetValue(null)! &&
             !Matches(architect, "", 4) && !Matches(architect, "", 4, new()),
             "event label survives without installed skins or Skin Changer");
-        var skins = mod.GetType("TrainingGround.MonsterSkins", true)!;
+        var skins = mod.GetType("FloorZero.MonsterSkins", true)!;
         Check(!(bool)skins.GetProperty("Available", flags)!.GetValue(null)! &&
             !(bool)skins.GetMethod("HasSkin", flags)!.Invoke(null, [Get(queen)])!,
             "offline book requires no Skin Changer assembly");
@@ -178,7 +178,7 @@ internal static partial class Program
         }
         finally { clear.Invoke(null, null); }
         Check(Recall(77) == null, "leaving training discards the last browser position");
-        var startMenu = mod.GetType("TrainingGround.StartMenu", true)!;
+        var startMenu = mod.GetType("FloorZero.StartMenu", true)!;
         bool Search(string query) => (bool)startMenu.GetMethod("Matches", flags)!
             .Invoke(null, ["战斗好伙伴", "BATTLE_FRIEND_V3", query])!;
         Check(Search("") && Search("伙伴") && Search("friend_v3") && Search("伙伴 battle") && !Search("queen"),

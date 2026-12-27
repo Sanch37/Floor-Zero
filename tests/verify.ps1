@@ -4,7 +4,7 @@
   the mod is loaded into the CLR. The only output file is a temporary verifier.
 #>
 param(
-    [string]$Mod = (Join-Path $PSScriptRoot '..\release\TrainingGround\TrainingGround.dll'),
+    [string]$Mod = (Join-Path $PSScriptRoot '..\release\FloorZero\FloorZero.dll'),
     [string]$GameDir = 'D:\Steam\steamapps\common\Slay the Spire 2',
     [string]$Compiler = $env:STS2_CSC,
     [string]$Cecil = $env:STS2_CECIL,
@@ -14,7 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (!$Compiler -or !$Cecil) { throw 'Specify -Compiler <csc.dll> and -Cecil <Mono.Cecil.dll>.' }
-if (Test-Path -LiteralPath $Mod -PathType Container) { $Mod = Join-Path $Mod 'TrainingGround.dll' }
+if (Test-Path -LiteralPath $Mod -PathType Container) { $Mod = Join-Path $Mod 'FloorZero.dll' }
 $Mod = (Resolve-Path -LiteralPath $Mod).Path
 $manifest = (Resolve-Path -LiteralPath ([IO.Path]::ChangeExtension($Mod, 'json'))).Path
 $Compiler = (Resolve-Path -LiteralPath $Compiler).Path
@@ -25,7 +25,7 @@ $game = (Resolve-Path -LiteralPath (Join-Path $data 'sts2.dll')).Path
 $refs = @('System.Private.CoreLib','System.Runtime','System.Console','System.Collections','System.Linq',
     'System.Memory','System.Text.Json','System.Runtime.Loader','netstandard','mscorlib') |
     ForEach-Object { '-reference:' + (Join-Path $data "$_.dll") }
-$output = Join-Path ([IO.Path]::GetTempPath()) ("TrainingGroundVerify-" + [Guid]::NewGuid().ToString('N') + '.dll')
+$output = Join-Path ([IO.Path]::GetTempPath()) ("FloorZeroVerify-" + [Guid]::NewGuid().ToString('N') + '.dll')
 $oldRoll = $env:DOTNET_ROLL_FORWARD
 try {
     $env:DOTNET_ROLL_FORWARD = 'Major'
@@ -38,7 +38,7 @@ try {
         else { $check += '-' }
     }
     dotnet exec --runtimeconfig $config $output @check
-    if ($LASTEXITCODE -ne 0) { throw 'TrainingGround verification failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'FloorZero verification failed.' }
 } finally {
     $env:DOTNET_ROLL_FORWARD = $oldRoll
     if (Test-Path -LiteralPath $output -PathType Leaf) { Remove-Item -LiteralPath $output }

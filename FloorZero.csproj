@@ -12,6 +12,6 @@
     <Reference Include="0Harmony" HintPath="$(GameAssemblies)\0Harmony.dll" Private="false"/>
     <Reference Include="sts2" HintPath="$(GameAssemblies)\sts2.dll" Private="false"/>
     <Reference Include="GodotSharp" HintPath="$(GameAssemblies)\GodotSharp.dll" Private="false"/>
-    <None Update="TrainingGround.json" CopyToOutputDirectory="PreserveNewest"/>
+    <None Update="FloorZero.json" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

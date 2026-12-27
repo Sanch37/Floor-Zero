@@ -6,7 +6,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Behaviors
 {

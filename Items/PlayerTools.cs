@@ -10,9 +10,9 @@ using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.ValueProps;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class PlayerTools
 {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using MegaCrit.Sts2.Core.Localization;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Only mod-owned captions are translated. Display names, IDs, user text and
 // formatted arguments never pass through string replacement.

@@ -1,9 +1,9 @@
 using System;
 using Godot;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class BestiaryTile
 {

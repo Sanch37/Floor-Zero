@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.MonsterMoves;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch]
 internal static partial class Behaviors

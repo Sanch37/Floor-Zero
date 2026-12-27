@@ -6,9 +6,9 @@ using Godot;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // A fresh set of picks owns new positions, even if its IDs happen to match.
 // Retrying keeps the same lineup object. Only explicit training presets export positions.

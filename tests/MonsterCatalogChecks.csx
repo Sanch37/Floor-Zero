@@ -9,9 +9,9 @@ internal static partial class Program
 {
     static void MonsterCatalogChecks(Assembly mod)
     {
-        var rules = mod.GetType("TrainingGround.BattleRules", true)!;
+        var rules = mod.GetType("FloorZero.BattleRules", true)!;
         var roster = (IReadOnlyList<MonsterModel>)rules.GetProperty("Monsters")!.GetValue(null)!;
-        var catalog = mod.GetType("TrainingGround.MonsterCatalog", true)!;
+        var catalog = mod.GetType("FloorZero.MonsterCatalog", true)!;
         var row = catalog.GetNestedType("Row", BindingFlags.NonPublic)!;
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         var rows = ((IEnumerable)catalog.GetProperty("Rows", flags)!.GetValue(null)!).Cast<object>()

@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Rooms;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Only the live run owns these controls. Skin Changer can rebuild the portrait's
 // image without replacing the clickable control that contains it.

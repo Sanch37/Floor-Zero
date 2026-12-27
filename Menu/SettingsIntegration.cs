@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Optional RitsuLib page. The same settings remain reachable from the
 // right-click opening setup even without a settings framework.
@@ -25,7 +25,7 @@ internal static class SettingsIntegration
             var section = Api("SectionBuilder");
             var resolve = text.GetMethod("Dynamic", [typeof(Func<string>)])!;
             object Label(Func<string> caption) => resolve.Invoke(null, [caption])!;
-            var page = Activator.CreateInstance(builder, ["TrainingGround", "preferences"])!;
+            var page = Activator.CreateInstance(builder, ["FloorZero", "preferences"])!;
             builder.GetMethod("WithModDisplayName", [text])!.Invoke(page, [Label(() => Lang.Text("第零层"))]);
             builder.GetMethod("WithTitle", [text])!.Invoke(page, [Label(() => Lang.Text("训练设置"))]);
             var add = section.GetMethods().Single(m => m.Name == "AddButton" &&

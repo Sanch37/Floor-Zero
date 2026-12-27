@@ -21,11 +21,11 @@ internal static partial class Program
     {
         const BindingFlags stat = BindingFlags.Static | BindingFlags.NonPublic;
         const BindingFlags inst = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        var owner = mod.GetType("TrainingGround.Arena", true)!.GetField("_owner", stat)!;
+        var owner = mod.GetType("FloorZero.Arena", true)!.GetField("_owner", stat)!;
         var badges = typeof(ModelDb).GetField("_badges", stat)!;
         var previous = owner.GetValue(null);
         var previousBadges = badges.GetValue(null);
-        var type = mod.GetType("TrainingGround.TrainingItems", true)!;
+        var type = mod.GetType("FloorZero.TrainingItems", true)!;
         void Clear() => type.GetMethod("ClearDeckUndo", stat)!.Invoke(null, null);
         bool HasUndo() => (bool)type.GetProperty("HasDeckUndo", stat)!.GetValue(null)!;
         try
@@ -76,7 +76,7 @@ internal static partial class Program
             bool SamePiles() => piles.All(x => x.Key.Cards.SequenceEqual(x.Value) &&
                 x.Value.All(c => !c.HasBeenRemovedFromState && c.Owner == p));
 
-            var plan = mod.GetType("TrainingGround.OpeningOrder", true)!.GetMethod("Selected", stat)!;
+            var plan = mod.GetType("FloorZero.OpeningOrder", true)!.GetMethod("Selected", stat)!;
             CardModel[] Picks() => (CardModel[])plan.Invoke(null, [p])!;
             Change("ChangeCard", source, 1);
             Change("ToggleOrder", second);
@@ -95,7 +95,7 @@ internal static partial class Program
             Change("SetOrder", null, "clear");
             Clear();
 
-            var screen = mod.GetType("TrainingGround.DeckEditing", true)!;
+            var screen = mod.GetType("FloorZero.DeckEditing", true)!;
             var mode = screen.GetNestedType("Mode", BindingFlags.NonPublic)!;
             var models = type.GetProperty("Enchantments", stat)!.GetValue(null);
             bool Lit(string action, CardModel c, bool shift = false) =>

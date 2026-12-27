@@ -77,11 +77,11 @@ internal static partial class Program
         using var stream = wrapper.GetManifestResourceStream("STS2_Things.Implementations.v115.0.dll")
             ?? throw new InvalidDataException("Expected the STS2_Things 0.115 implementation");
         var things = AssemblyLoadContext.Default.LoadFromStream(stream);
-        var arena = mod.GetType("TrainingGround.Arena", true)!;
-        var rules = mod.GetType("TrainingGround.BattleRules", true)!;
+        var arena = mod.GetType("FloorZero.Arena", true)!;
+        var rules = mod.GetType("FloorZero.BattleRules", true)!;
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         arena.GetField("_originalProgress",flags)!.SetValue(null,Blank<ProgressState>());
-        new Harmony("local.TrainingGround.ThingsCheck").CreateClassProcessor(rules).Patch();
+        new Harmony("local.FloorZero.ThingsCheck").CreateClassProcessor(rules).Patch();
         var native = typeof(ModelDb).Assembly;
         var models = native.GetTypes().Concat(things.GetTypes()).Where(t => !t.IsAbstract &&
             !t.ContainsGenericParameters && (t.IsSubclassOf(typeof(MonsterModel)) ||
@@ -122,7 +122,7 @@ internal static partial class Program
     private static void TranslationChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var lang = mod.GetType("TrainingGround.Lang", true)!;
+        var lang = mod.GetType("FloorZero.Lang", true)!;
         var resolve = lang.GetMethod("Resolve", flags)!;
         foreach (var pair in new[] { ("zhs", "zhs"), ("zh-CN", "zhs"), ("zht", "zht"), ("zh-Hant", "zht"),
                                     ("eng", "eng"), ("jpn", "eng") })
@@ -150,7 +150,7 @@ internal static partial class Program
     static void CheckPatchStages(Assembly mod, Type rules)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var setup = mod.GetType("TrainingGround.PatchSetup", true)!;
+        var setup = mod.GetType("FloorZero.PatchSetup", true)!;
         void Install(string method)
         {
             var install = setup.GetMethod(method, flags)!;
@@ -171,9 +171,9 @@ internal static partial class Program
         Check(ui.Length == 5 && ui.Distinct().Count() == 5 &&
             ui.All(m => m.DeclaringType!.Name is "MainMenuEntry" or "InputHooks"),
             "opening settings must not patch combat or saves");
-        var menu = mod.GetType("TrainingGround.StartMenu", true)!;
+        var menu = mod.GetType("FloorZero.StartMenu", true)!;
         var editing = menu.GetField("_active", flags)!;
-        var input = mod.GetType("TrainingGround.InputHooks", true)!;
+        var input = mod.GetType("FloorZero.InputHooks", true)!;
         foreach (bool open in new[] { false, true, false })
         {
             editing.SetValue(null, open ? RuntimeHelpers.GetUninitializedObject(menu) : null);
@@ -183,10 +183,10 @@ internal static partial class Program
         }
         // Simulate an incompatible game update after some guards have bound.
         // Rolling back a partial training install must preserve both UI stages.
-        const string failedId = "TrainingGround.Tests.FailedInstall";
+        const string failedId = "FloorZero.Tests.FailedInstall";
         Action<Harmony> fail = h =>
         {
-            h.CreateClassProcessor(mod.GetType("TrainingGround.TrainingHooks", true)!).Patch();
+            h.CreateClassProcessor(mod.GetType("FloorZero.TrainingHooks", true)!).Patch();
             throw new InvalidOperationException(failedId);
         };
         try
@@ -218,9 +218,9 @@ internal static partial class Program
     {
         TranslationChecks(mod);
         PreviewClockChecks(mod);
-        var arena = mod.GetType("TrainingGround.Arena", true)!;
-        var hooks = mod.GetType("TrainingGround.TrainingHooks", true)!;
-        var rules = mod.GetType("TrainingGround.BattleRules", true)!;
+        var arena = mod.GetType("FloorZero.Arena", true)!;
+        var hooks = mod.GetType("FloorZero.TrainingHooks", true)!;
+        var rules = mod.GetType("FloorZero.BattleRules", true)!;
         var active = arena.GetField("_originalProgress", BindingFlags.NonPublic | BindingFlags.Static)!;
         var owner = arena.GetField("_owner", BindingFlags.NonPublic | BindingFlags.Static)!;
         CheckPatchStages(mod, rules);
@@ -287,7 +287,7 @@ internal static partial class Program
     static void PreviewClockChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var type = mod.GetType("TrainingGround.PreviewClock", true)!;
+        var type = mod.GetType("FloorZero.PreviewClock", true)!;
         var clock = type.GetConstructor(flags, null, [typeof(double)], null)!.Invoke([2d]);
         T Get<T>(string name) => (T)type.GetProperty(name, flags)!.GetValue(clock)!;
         void SetOption(string name, object value) => type.GetProperty(name, flags)!.SetValue(clock, value);
@@ -424,7 +424,7 @@ internal static partial class Program
             Check(firstHit == 1 && secondHit == 1, $"two distinct Rayleigh attack cues at {rate}x");
         }
         const BindingFlags nonPublicStatic = BindingFlags.NonPublic | BindingFlags.Static;
-        var timing = mod.GetType("TrainingGround.PreviewTiming", true)!;
+        var timing = mod.GetType("FloorZero.PreviewTiming", true)!;
 
         // Exercise the same two intervals consumed by PreviewEffects, including
         // a frame that crosses both hits of a double strike and a loop boundary.
@@ -484,7 +484,7 @@ internal static partial class Program
         Call("Replay");
         Check(Get<double>("EffectPosition") == 0, "replay clears the previous effect tail");
 
-        var sparks = mod.GetType("TrainingGround.PreviewSparkTime", true)!;
+        var sparks = mod.GetType("FloorZero.PreviewSparkTime", true)!;
         bool SparkAt(double seconds, double cue, double lifetime = 1) =>
             (bool)sparks.GetMethod("Active", nonPublicStatic)!.Invoke(null, [seconds, cue, lifetime])!;
         (bool Restart, float ProcessTime) Scrub(double previous, double next, int fps = 30) =>
@@ -514,7 +514,7 @@ internal static partial class Program
         Check(!Advance(.02)(.3), "resuming inside the spark does not fire the hit twice");
 
         // Work only on detached, memory-only settings. Never access user:// here.
-        var prefs = mod.GetType("TrainingGround.TrainingPreferences", true)!;
+        var prefs = mod.GetType("FloorZero.TrainingPreferences", true)!;
         var optionsField = prefs.GetField("_options", nonPublicStatic)!;
         var originalOptions = optionsField.GetValue(null);
         var speed = prefs.GetProperty("PreviewRate", nonPublicStatic)!;
@@ -542,7 +542,7 @@ internal static partial class Program
             (double)timing.GetProperty("Second")!.GetValue(late)! == -1, "late valid impact is not clipped or repeated earlier");
         var shortClip = Delay(.6, .2, 1);
         Check((bool)timing.GetMethod("Fits", flags)!.Invoke(shortClip, [.2])!, "shorter replacement clip gets a valid cue");
-        var monsterTiming = mod.GetType("TrainingGround.MonsterPreviewTiming", true)!
+        var monsterTiming = mod.GetType("FloorZero.MonsterPreviewTiming", true)!
             .GetMethod("Impact", nonPublicStatic)!;
         double? Hit(MonsterModel model, string clip) => (double?)monsterTiming.Invoke(null, [model, clip]);
         Check(Hit(Blank<Monsters.Nibbit>(), "attack") == .15 &&
@@ -599,14 +599,14 @@ internal static partial class Program
             double elapsed = (double)timing.GetMethod("Elapsed", flags)!.Invoke(cues, [.56])!;
             Check(Math.Abs(elapsed - .01) < 1e-6, "scrub before/after third strike samples its flash");
         }
-        var cycle = mod.GetType("TrainingGround.Behaviors", true)!.GetMethod("NextTargetIndex", nonPublicStatic)!;
+        var cycle = mod.GetType("FloorZero.Behaviors", true)!.GetMethod("NextTargetIndex", nonPublicStatic)!;
         int Pick(int current, int direction, Func<int,bool> live) =>
             (int)cycle.Invoke(null, [4, current, direction, live])!;
         Check(Pick(0, 1, _ => true) == 1 && Pick(0, -1, _ => true) == 3 &&
             Pick(3, 1, i => i == 2) == 2 && Pick(0, 1, _ => false) == -1,
             "cycle by instance, wrap both ways, and skip unavailable opponents");
 
-        var scheduleType = mod.GetType("TrainingGround.FrameSchedule", true)!;
+        var scheduleType = mod.GetType("FloorZero.FrameSchedule", true)!;
         var frames = scheduleType.GetConstructor(flags, null, [typeof(double[])], null)!
             .Invoke([new double[] { .125, .5, .25 }]);
         int Index(double time) => (int)scheduleType.GetMethod("Index",flags)!.Invoke(frames,[time])!;
@@ -617,7 +617,7 @@ internal static partial class Program
         Check(Progress(1,.375)==.5f && Progress(2,.875)==1f, "seek within variable duration frame");
         Check(Step(.33,1)==.625 && Step(.33,-1)==0 && Step(.875,-1)==.125, "step variable length frames");
         Check(Step(0,-1)==0 && Step(.875,1)==.875, "step clamps at both boundaries");
-        var preview = mod.GetType("TrainingGround.Behaviors", true)!;
+        var preview = mod.GetType("FloorZero.Behaviors", true)!;
         var statics = BindingFlags.NonPublic|BindingFlags.Static;
         Check(!(bool)preview.GetProperty("Previewing",statics)!.GetValue(null)!, "no preview before launch");
         preview.GetMethod("TickPreview",statics)!.Invoke(null,null);
@@ -628,7 +628,7 @@ internal static partial class Program
     static void PlaybackChecks(Assembly mod, bool active)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var presentation = mod.GetType("TrainingGround.Presentation")!;
+        var presentation = mod.GetType("FloorZero.Presentation")!;
         void Field(string name, object value) => presentation.GetField(name, flags)!.SetValue(null, value);
         float Hit(float input)
         {
@@ -653,7 +653,7 @@ internal static partial class Program
 
     static void HudLayout(Assembly mod)
     {
-        var hud = mod.GetType("TrainingGround.CombatShortcuts", true)!;
+        var hud = mod.GetType("FloorZero.CombatShortcuts", true)!;
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var hp = hud.GetMethod("HealthColumn", flags)!;
         var column = hud.GetMethod("Column", flags)!;
@@ -724,7 +724,7 @@ internal static partial class Program
 
     static void ToolInput(Assembly mod)
     {
-        var read = mod.GetType("TrainingGround.PlayerTools", true)!
+        var read = mod.GetType("FloorZero.PlayerTools", true)!
             .GetMethod("ReadAmount", BindingFlags.NonPublic | BindingFlags.Static)!;
         int? Parse(string text, int min)
         {
@@ -780,7 +780,7 @@ internal static partial class Program
         var turn = Activator.CreateInstance(field.FieldType, new object[]{battle})!;
         field.SetValue(cm, turn);
         field.FieldType.GetProperty("IsInProgress")!.SetValue(turn, true);
-        var stubs = new Harmony("local.TrainingGround.OfflinePresentation");
+        var stubs = new Harmony("local.FloorZero.OfflinePresentation");
         try
         {
             // The offline .NET process has no Godot audio, logger, screen or animation player.
@@ -788,7 +788,7 @@ internal static partial class Program
             stubs.Patch(AccessTools.PropertyGetter(typeof(MegaCrit.Sts2.Core.Audio.Debug.NDebugAudioManager), "Instance"), prefix: skip);
             stubs.Patch(arena.GetMethod("Notify")!, prefix: skip);
             stubs.Patch(AccessTools.Method(typeof(CreatureCmd), "Heal"), prefix: new HarmonyMethod(typeof(Program), nameof(WithoutHealVfx)));
-            var tools = arena.Assembly.GetType("TrainingGround.PlayerTools")!;
+            var tools = arena.Assembly.GetType("FloorZero.PlayerTools")!;
             var apply = tools.GetMethod("Apply", BindingFlags.Static | BindingFlags.NonPublic)!;
             var kind = tools.GetNestedType("Tool", BindingFlags.NonPublic)!;
             void Use(string tool, int amount, bool quick = false)
@@ -880,7 +880,7 @@ internal static partial class Program
     private static void TrainingInventoryChecks(Type arena, CombatState battle, Player p)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
-        var items = arena.Assembly.GetType("TrainingGround.TrainingItems", true)!;
+        var items = arena.Assembly.GetType("FloorZero.TrainingItems", true)!;
         var edit = Activator.CreateInstance(items, flags, null, new object[]{p,battle}, null)!;
         string RunEdit(string method, params object[] args) =>
             ((Task<string>)items.GetMethod(method, flags)!.Invoke(edit,args)!).GetAwaiter().GetResult();
@@ -946,7 +946,7 @@ internal static partial class Program
     private static void TopChecks(Assembly mod, Player p)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var top = mod.GetType("TrainingGround.TopMode", true)!;
+        var top = mod.GetType("FloorZero.TopMode", true)!;
         void Tick() => top.GetMethod("Tick", flags)!.Invoke(null, null);
         void Toggle() => top.GetMethod("Toggle", flags)!.Invoke(null, null);
         bool On() => (bool)top.GetProperty("Enabled", flags)!.GetValue(null)!;
@@ -970,16 +970,16 @@ internal static partial class Program
         // Godot's logger, unavailable in this headless .NET test process.
         var queues = Blank<ActionQueueSet>();
         var executor = Blank<ActionExecutor>();
-        var stubs = new Harmony("local.TrainingGround.OfflineTop");
+        var stubs = new Harmony("local.FloorZero.OfflineTop");
         try
         {
             Set(run, "<ActionQueueSet>k__BackingField", queues);
             Set(run, "<ActionExecutor>k__BackingField", executor);
-            stubs.Patch(AccessTools.PropertyGetter(mod.GetType("TrainingGround.ArenaUi", true)!, "Blocked"),
+            stubs.Patch(AccessTools.PropertyGetter(mod.GetType("FloorZero.ArenaUi", true)!, "Blocked"),
                 prefix: new HarmonyMethod(typeof(Program), nameof(SkipPresentation)));
             stubs.Patch(AccessTools.Method(typeof(MegaCrit.Sts2.Core.Hooks.Hook), "ShouldDraw"),
                 prefix: new HarmonyMethod(typeof(Program), nameof(CheckDrawHook)));
-            var picker = mod.GetType("TrainingGround.DrawPicker", true)!.GetMethod("DrawOne", flags)!;
+            var picker = mod.GetType("FloorZero.DrawPicker", true)!.GetMethod("DrawOne", flags)!;
             bool Pick(CardModel card) => ((Task<bool>)picker.Invoke(null, new object[]{p,card})!).GetAwaiter().GetResult();
             var order = draw.Cards.ToArray();
             _preventDraw = true;
@@ -1049,7 +1049,7 @@ internal static partial class Program
             Tick();
             Check(!On() && _drawAttempts == 5, "Top can be switched off");
             Toggle();
-            mod.GetType("TrainingGround.ResourceRules", true)!.GetMethod("Reset", flags)!.Invoke(null, null);
+            mod.GetType("FloorZero.ResourceRules", true)!.GetMethod("Reset", flags)!.Invoke(null, null);
             Tick();
             Check(!On() && _drawAttempts == 5, "room reset disables Top");
         }
@@ -1065,7 +1065,7 @@ internal static partial class Program
 
     private static void ArrowChecks(Assembly mod, Player p)
     {
-        var t = mod.GetType("TrainingGround.ArrowSupply", true)!;
+        var t = mod.GetType("FloorZero.ArrowSupply", true)!;
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         void Click(int direction, bool shift = false) =>
             t.GetMethod("Click", flags)!.Invoke(null, new object[] {p, direction, shift});
@@ -1092,13 +1092,13 @@ internal static partial class Program
         Click(1, true);
         Check(state.AvailableArrowCount == 5, "shift adds five arrows");
         Click(0);
-        mod.GetType("TrainingGround.ResourceRules", true)!.GetMethod("Reset", flags)!.Invoke(null, null);
+        mod.GetType("FloorZero.ResourceRules", true)!.GetMethod("Reset", flags)!.Invoke(null, null);
         Check(state.Arrows.Cast<object>().Contains(Shot()!), "reset restores native shot source");
     }
 
     private static void ExtraChecks(Assembly mod, Player p)
     {
-        var t = mod.GetType("TrainingGround.ExtraResource", true)!;
+        var t = mod.GetType("FloorZero.ExtraResource", true)!;
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         int value = 0, max = 6, writes = 0;
         var row = Activator.CreateInstance(t, flags, null, new object[] { p, "Test counter", 0,
@@ -1150,8 +1150,8 @@ internal static partial class Program
     private static void DiscoveryChecks(Assembly mod, Player p)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        var type = mod.GetType("TrainingGround.SpecialResources", true)!;
-        var extra = mod.GetType("TrainingGround.ExtraResource", true)!;
+        var type = mod.GetType("FloorZero.SpecialResources", true)!;
+        var extra = mod.GetType("FloorZero.ExtraResource", true)!;
         object ForPlayer() => type.GetMethod("For", flags)!.Invoke(null, new object[]{p})!;
         object[] Choices(object registry) => ((System.Collections.IEnumerable)type.GetProperty("Choices", flags)!
             .GetValue(registry)!).Cast<object>().ToArray();
@@ -1187,7 +1187,7 @@ internal static partial class Program
         choices = Choices(resources);
         Check(choices.Length == 4 && ReferenceEquals(choices[0], same),
             "costs and payment entries match by resource ID, not use ID, without duplicates");
-        var set = mod.GetType("TrainingGround.PlayerTools")!.GetMethod("SetSpecial", flags)!;
+        var set = mod.GetType("FloorZero.PlayerTools")!.GetMethod("SetSpecial", flags)!;
         void Set(int index, int n) => ((Task)set.Invoke(null, new object[]
             {choices[index], CombatManager.Instance.CurrentCombatId!.Value, n})!).GetAwaiter().GetResult();
         int stars = p.PlayerCombatState.Stars;
@@ -1203,7 +1203,7 @@ internal static partial class Program
         SecondaryResourceCmd.Balances["ink"] = 1;
         extra.GetMethod("Refill", flags)!.Invoke(choices[3], null);
         Check(SecondaryResourceCmd.Balances["ink"] == 6 && a.Amount == 7, "Ritsu refill uses shared values");
-        mod.GetType("TrainingGround.ResourceRules")!.GetMethod("Reset", flags)!.Invoke(null, null);
+        mod.GetType("FloorZero.ResourceRules")!.GetMethod("Reset", flags)!.Invoke(null, null);
         Check(!ReferenceEquals(resources, ForPlayer()) && Choices(ForPlayer()).Length == 0,
             "switching fights discards the previous resource list");
         extra.GetMethod("Click", flags)!.Invoke(choices[0], new object[]{1, false});
@@ -1223,7 +1223,7 @@ internal static partial class Program
     private static void ResourceChecks(Assembly mod, Type kind, CombatState battle, Player p)
     {
         var pcs = p.PlayerCombatState!;
-        var rules = mod.GetType("TrainingGround.ResourceRules", true)!;
+        var rules = mod.GetType("FloorZero.ResourceRules", true)!;
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var toggle = rules.GetMethod("Toggle", flags)!;
         var infinite = rules.GetMethod("Infinite", flags)!;
@@ -1258,7 +1258,7 @@ internal static partial class Program
             Expect(needStars, "infinite energy keeps the star requirement");
             Toggle(stars);
             Expect(UnplayableReason.None, "both infinite at zero balances");
-            var secondary = new Harmony("local.TrainingGround.MockSecondaryCost");
+            var secondary = new Harmony("local.FloorZero.MockSecondaryCost");
             try
             {
                 secondary.Patch(AccessTools.Method(typeof(PlayerCombatState), "HasEnoughResourcesFor"),
@@ -1321,7 +1321,7 @@ internal static partial class Program
         Check(enemies.Length > 50, "enemy catalog");
         Check(enemies.Select(m => m.Id).Distinct().Count() == enemies.Length, "distinct opponents");
         Check(enemies.Any(m => m.Id.Entry == "CORPSE_SLUG"), "default opponent");
-        var picker = rules.Assembly.GetType("TrainingGround.BestiaryPicker", true)!;
+        var picker = rules.Assembly.GetType("FloorZero.BestiaryPicker", true)!;
         var withActs = picker.GetMethod("WithAllActs", BindingFlags.NonPublic | BindingFlags.Static)!;
         var progress = ProgressState.CreateDefault();
         ((System.Collections.Generic.HashSet<ModelId>)progress.DiscoveredActs).Add(ModelDb.Acts.First().Id);
@@ -1410,7 +1410,7 @@ internal static partial class Program
     private static void DifficultyChecks(Type arena)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var t = arena.Assembly.GetType("TrainingGround.Difficulty")!;
+        var t = arena.Assembly.GetType("FloorZero.Difficulty")!;
         var owner = arena.GetField("_owner", flags)!;
         var old = owner.GetValue(null);
         var p = Blank<Player>();
@@ -1460,7 +1460,7 @@ internal static partial class Program
             Restore(11);
             Prepare();
             Check(Prop<string[]>("Dominions").Single()==id, "defaults to current boss");
-            var penalties = arena.Assembly.GetType("TrainingGround.TrainingHooks")!.GetMethod("StartingPenalties", flags)!;
+            var penalties = arena.Assembly.GetType("FloorZero.TrainingHooks")!.GetMethod("StartingPenalties", flags)!;
             var restoring = arena.GetProperty("Restoring", flags)!;
             Check((bool)penalties.Invoke(null,null)!, "fresh training player gets starting penalties");
             restoring.SetValue(null,true);
@@ -1473,7 +1473,7 @@ internal static partial class Program
     private static void DifficultyDeckChecks(Type arena, Player edited)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var difficulty = arena.Assembly.GetType("TrainingGround.Difficulty", true)!;
+        var difficulty = arena.Assembly.GetType("FloorZero.Difficulty", true)!;
         var set = difficulty.GetMethod("Restore", flags)!;
         var change = difficulty.GetMethod("ApplyDeckChange", flags)!;
         var restore = arena.GetMethod("RestoreInventory", flags)!;
@@ -1588,7 +1588,7 @@ internal static partial class Program
             Check(changed.Deck.Cards.Count == p.Deck.Cards.Count + 1, "edited deck retained");
             Check(changed.Deck.Cards.First().Id == changed.Deck.Cards.Last().Id &&
                 !ReferenceEquals(changed.Deck.Cards.First(), changed.Deck.Cards.Last()), "separate copies");
-            var presets = arena.Assembly.GetType("TrainingGround.Presets")!;
+            var presets = arena.Assembly.GetType("FloorZero.Presets")!;
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
             var opponent = ModelDb.Monster<MegaCrit.Sts2.Core.Models.Monsters.CorpseSlug>();
             var example = changed.Deck.Cards.First(c => c.IsUpgradable);
@@ -1623,7 +1623,7 @@ internal static partial class Program
         Console.WriteLine($"Starter decks: {heroes.Length}");
         CameraChecks(arena.Assembly);
         PlayerActions(arena, Player.CreateForNewRun(heroes[0], new UnlockState(fake.Progress), 1UL));
-        var allowed = arena.Assembly.GetType("TrainingGround.ItemInfo", true)!
+        var allowed = arena.Assembly.GetType("FloorZero.ItemInfo", true)!
             .GetMethod("Selectable", BindingFlags.Static | BindingFlags.NonPublic)!;
         bool Included(AbstractModel m) => (bool)allowed.Invoke(null, new object[]{m})!;
         int cards = ModelDb.AllCards.Count(Included);
@@ -1710,8 +1710,8 @@ internal static partial class Program
     static void BackgroundChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var skin = mod.GetType("TrainingGround.SkinBridge", true)!;
-        var active = mod.GetType("TrainingGround.Arena", true)!.GetField("_originalProgress", flags)!;
+        var skin = mod.GetType("FloorZero.SkinBridge", true)!;
+        var active = mod.GetType("FloorZero.Arena", true)!.GetField("_originalProgress", flags)!;
         var refresh = skin.GetField("_refreshBackground", flags)!;
         var read = skin.GetMethod("ReadTrainingBackground", flags)!;
         var write = skin.GetMethod("SetTrainingBackground", flags)!;
@@ -1792,13 +1792,13 @@ internal static partial class Program
     static void BehaviorChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var actions = mod.GetType("TrainingGround.Behaviors", true)!;
+        var actions = mod.GetType("FloorZero.Behaviors", true)!;
         BackgroundChecks(mod);
         var catalogChecks = ((Action<Type>)PreviewCatalogChecks<object>).Method.GetGenericMethodDefinition();
         catalogChecks.MakeGenericMethod(actions.GetNestedType("PreviewTrack", BindingFlags.NonPublic)!).Invoke(null, [actions]);
         var modes = actions.GetNestedType("Mode", BindingFlags.NonPublic)!;
         object? Call(string name, params object?[] args) => actions.GetMethod(name, flags)!.Invoke(null, args);
-        var arena = mod.GetType("TrainingGround.Arena", true)!;
+        var arena = mod.GetType("FloorZero.Arena", true)!;
         var active = arena.GetField("_originalProgress", flags)!;
         var owner = arena.GetField("_owner", flags)!;
         var cm = CombatManager.Instance;

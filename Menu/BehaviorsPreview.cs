@@ -5,9 +5,9 @@ using Godot;
 using MegaCrit.Sts2.Core.Bindings.MegaSpine;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Behaviors
 {

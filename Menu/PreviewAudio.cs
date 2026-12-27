@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // SfxCmd normally releases a one-shot immediately. Keep only the handles
 // created by this preview so two actors using the same event stay independent.

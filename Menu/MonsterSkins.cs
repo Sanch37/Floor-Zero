@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using MegaCrit.Sts2.Core.Models;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // The live catalog contains installed providers. Workshop search results and
 // temporary bindings used to position unskinned monsters never enter it.

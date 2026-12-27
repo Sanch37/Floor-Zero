@@ -10,15 +10,15 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Presets
 {
     private const int Rows = 5;
     private static readonly JsonSerializerOptions Options = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
-    private static string Folder => ProjectSettings.GlobalizePath("user://TrainingGround/presets");
+    private static string Folder => ModFiles.InRoot("presets");
 
     // Only the envelope belongs to this mod. The game serializes card upgrades,
     // enchantments, relic fields and potion slots with its own converters.

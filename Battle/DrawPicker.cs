@@ -16,7 +16,7 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class DrawPicker
 {

@@ -6,7 +6,7 @@ using System.Reflection;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // A framework can register the resources of every installed character. Match the
 // current character's payment data first, even before the first point is earned.

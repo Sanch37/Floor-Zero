@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // One in-memory checkpoint per fight. It never uses the game's save slot,
 // preset exports or a reference to the live combat inventory.

@@ -22,7 +22,7 @@ internal static partial class Program
     {
         const BindingFlags stat = BindingFlags.Static | BindingFlags.NonPublic;
         const BindingFlags inst = BindingFlags.Instance | BindingFlags.NonPublic;
-        var tools = mod.GetType("TrainingGround.PlayerTools", true)!;
+        var tools = mod.GetType("FloorZero.PlayerTools", true)!;
         var kind = tools.GetNestedType("Tool", BindingFlags.NonPublic)!;
         var id = CombatManager.Instance.CurrentCombatId!.Value;
         void Apply(string tool, int value) =>
@@ -35,7 +35,7 @@ internal static partial class Program
         Check(player.Gold == 0, "zero gold is valid");
         Apply("Gold", gold);
 
-        var floor = mod.GetType("TrainingGround.TrainingFloor", true)!;
+        var floor = mod.GetType("FloorZero.TrainingFloor", true)!;
         int? Current() => (int?)floor.GetProperty("CurrentFloor", stat)!.GetValue(null);
         var previous = player.RunState;
         var run = Blank<RunState>();
@@ -58,7 +58,7 @@ internal static partial class Program
         finally { Set(player, "_runState", previous); }
         Check(Current() == null && run.TotalFloor == 1, "a detached training run regains its own floor");
 
-        var counter = mod.GetType("TrainingGround.RelicCounter", true)!;
+        var counter = mod.GetType("FloorZero.RelicCounter", true)!;
         object? Bind(RelicModel r) => counter.GetMethod("Bind", stat)!.Invoke(null, [r]);
         bool Write(object entry, int n) => (bool)counter.GetMethod("Set", inst)!.Invoke(entry, [n])!;
         int Maximum(object entry) => (int)counter.GetProperty("Maximum", inst)!.GetValue(entry)!;
@@ -76,7 +76,7 @@ internal static partial class Program
         var strike = battle.CreateCard(ModelDb.Card<DingyDagger>(), player);
         var hand = state.Hand;
         var room = hand.Cards.Count >= CardPile.MaxCardsInHand ? hand.Cards.Last() : null;
-        var stubs = new Harmony("local.TrainingGround.OfflineCounterVisuals");
+        var stubs = new Harmony("local.FloorZero.OfflineCounterVisuals");
         try
         {
             stubs.Patch(AccessTools.Method(typeof(RelicModel), nameof(RelicModel.Flash), Type.EmptyTypes),

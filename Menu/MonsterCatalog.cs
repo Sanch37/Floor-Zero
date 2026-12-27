@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Rooms;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class MonsterCatalog
 {

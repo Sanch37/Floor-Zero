@@ -17,7 +17,7 @@ using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class SkinBridge
 {
@@ -26,8 +26,8 @@ internal static class SkinBridge
     private static readonly Dictionary<string, string> TrainingBackgrounds = new(StringComparer.OrdinalIgnoreCase);
     private static Action<string>? _refreshBackground;
     private static bool _renderReady;
-    private const string SelectionId = "local.TrainingGround.BackgroundSelection";
-    private const string RenderingId = "local.TrainingGround.SkinBackground";
+    private const string SelectionId = "local.FloorZero.BackgroundSelection";
+    private const string RenderingId = "local.FloorZero.SkinBackground";
 
     internal static void ResetBackgrounds() => TrainingBackgrounds.Clear();
 

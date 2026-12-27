@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Nodes.Combat;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Behaviors
 {

@@ -10,7 +10,7 @@ using MegaCrit.Sts2.Core.Entities.Potions;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Capture the actual combat as well as its player. A rematch may reuse the player.
 internal sealed partial class TrainingItems(Player player, ICombatState battle)

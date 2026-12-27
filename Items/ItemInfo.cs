@@ -5,7 +5,7 @@ using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.Models.Potions;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class ItemInfo
 {

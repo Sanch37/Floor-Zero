@@ -3,7 +3,7 @@ using System.Linq;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Persist only the user's seed. The opening already owns detached pre-fight
 // streams and is released along with the temporary run.

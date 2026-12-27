@@ -15,11 +15,11 @@ internal static partial class Program
     {
         CompareChecks(mod, player);
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var type = mod.GetType("TrainingGround.Presets", true)!;
+        var type = mod.GetType("FloorZero.Presets", true)!;
         var floor = data.GetType().GetProperty("Floor")!;
         var enemy = data.GetType().GetProperty("Enemy")!;
         var lineup = data.GetType().GetProperty("Lineup")!;
-        var rules = mod.GetType("TrainingGround.BattleRules", true)!;
+        var rules = mod.GetType("FloorZero.BattleRules", true)!;
         var roster = (IReadOnlyList<MonsterModel>)rules.GetProperty("Monsters")!.GetValue(null)!;
         var first = roster.Single(m => m.Id.Entry == (string)enemy.GetValue(data)!);
         var resolve = type.GetMethod("ResolveLineup", flags)!;
@@ -156,9 +156,9 @@ internal static partial class Program
         var boss = Pick(RoomType.Boss);
         MonsterModel[] picks = [first, elite, ordinary, boss, boss];
         string[] expected = picks.Select(m => m.Id.Entry).ToArray();
-        var current = mod.GetType("TrainingGround.Arena", true)!.GetProperty("Lineup", flags)!;
+        var current = mod.GetType("FloorZero.Arena", true)!.GetProperty("Lineup", flags)!;
         var previous = current.GetValue(null);
-        var selectedMap = mod.GetType("TrainingGround.Arena", true)!.GetProperty("LineupMap", flags)!;
+        var selectedMap = mod.GetType("FloorZero.Arena", true)!.GetProperty("LineupMap", flags)!;
         var previousMap = selectedMap.GetValue(null);
         var mapId = data.GetType().GetProperty("MapId")!;
         var resolveMap = type.GetMethod("ResolveMap", flags)!;
@@ -333,7 +333,7 @@ internal static partial class Program
 
     static void CompareChecks(Assembly mod, Player player)
     {
-        var describe = mod.GetType("TrainingGround.BuildDifference", true)!
+        var describe = mod.GetType("FloorZero.BuildDifference", true)!
             .GetMethod("Describe", BindingFlags.Static | BindingFlags.NonPublic)!;
         var a = player.ToSerializable();
         string Compare(SerializablePlayer b, int[]? x = null, int[]? y = null) =>
@@ -371,7 +371,7 @@ internal static partial class Program
     static void CameraChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var view = mod.GetType("TrainingGround.StageView", true)!;
+        var view = mod.GetType("FloorZero.StageView", true)!;
         float Zoom(float zoom,float steps) => (float)view.GetMethod("ZoomAfter",flags)!.Invoke(null,[zoom,steps])!;
         Check(Zoom(1,100) == 4f && Zoom(1,-100) == .45f &&
             Math.Abs(Zoom(Zoom(1,1),-1) - 1f) < .0001f, "bounded reversible wheel zoom");

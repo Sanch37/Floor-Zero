@@ -1,10 +1,10 @@
 <#
-  Offline checks for the existing TrainingGround.dll. Only the test harness
+  Offline checks for the existing FloorZero.dll. Only the test harness
   is compiled. Pass the three optional mod DLLs, including RitsuLib's runtime
   variant for the current game version, not its loader or settings assembly.
 #>
 param(
-    [string]$Mod = (Join-Path $PSScriptRoot '..\release\TrainingGround\TrainingGround.dll'),
+    [string]$Mod = (Join-Path $PSScriptRoot '..\release\FloorZero\FloorZero.dll'),
     [string]$GameDir = 'D:\Steam\steamapps\common\Slay the Spire 2',
     [string]$Compiler = $env:STS2_CSC,
     [string]$Dotnet9 = 'dotnet',

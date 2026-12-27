@@ -18,7 +18,7 @@ internal static partial class Program
     private static void OpeningChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var visible = mod.GetType("TrainingGround.StartMenu", true)!.GetMethod("RowWindow", flags)!;
+        var visible = mod.GetType("FloorZero.StartMenu", true)!.GetMethod("RowWindow", flags)!;
         (int First, int End) Window(int count, int offset) =>
             ((int, int))visible.Invoke(null, [count, offset])!;
         Check(Window(0, 0) == (0, 0) && Window(3, 10000) == (0, 3),
@@ -28,11 +28,11 @@ internal static partial class Program
         Check(middle.First == 99 && middle.End >= 108 && middle.End - middle.First <= 10 &&
             last.End == 1000 && last.First >= 990,
             "a long start list exposes a bounded viewport with off-screen controller neighbors");
-        var order = mod.GetType("TrainingGround.OpeningOrder", true)!;
-        var arena = mod.GetType("TrainingGround.Arena", true)!;
-        var snapshot = mod.GetType("TrainingGround.OpeningSnapshot", true)!;
-        var seeds = mod.GetType("TrainingGround.TrainingSeed", true)!;
-        var diff = mod.GetType("TrainingGround.Difficulty", true)!;
+        var order = mod.GetType("FloorZero.OpeningOrder", true)!;
+        var arena = mod.GetType("FloorZero.Arena", true)!;
+        var snapshot = mod.GetType("FloorZero.OpeningSnapshot", true)!;
+        var seeds = mod.GetType("FloorZero.TrainingSeed", true)!;
+        var diff = mod.GetType("FloorZero.Difficulty", true)!;
         var owner = arena.GetField("_owner", flags)!;
         var badges = typeof(ModelDb).GetField("_badges", flags)!;
         var oldOwner = owner.GetValue(null);

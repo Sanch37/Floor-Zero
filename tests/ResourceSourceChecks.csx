@@ -21,12 +21,12 @@ internal static partial class Program
     {
         const BindingFlags stat = BindingFlags.Static | BindingFlags.NonPublic;
         const BindingFlags inst = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        var owner = mod.GetType("TrainingGround.Arena", true)!.GetField("_owner", stat)!;
+        var owner = mod.GetType("FloorZero.Arena", true)!.GetField("_owner", stat)!;
         var badges = typeof(ModelDb).GetField("_badges", stat)!;
         var previousBadges = badges.GetValue(null);
-        var registry = mod.GetType("TrainingGround.SpecialResources", true)!;
-        var items = mod.GetType("TrainingGround.TrainingItems", true)!;
-        var extra = mod.GetType("TrainingGround.ExtraResource", true)!;
+        var registry = mod.GetType("FloorZero.SpecialResources", true)!;
+        var items = mod.GetType("FloorZero.TrainingItems", true)!;
+        var extra = mod.GetType("FloorZero.ExtraResource", true)!;
         try
         {
             badges.SetValue(null, new List<BadgeModel>());

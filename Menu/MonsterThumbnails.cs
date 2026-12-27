@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Models;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal sealed partial class MonsterShelf
 {

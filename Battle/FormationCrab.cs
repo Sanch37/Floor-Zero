@@ -8,7 +8,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Backgrounds;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class BattleRules
 {

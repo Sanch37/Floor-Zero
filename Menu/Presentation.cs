@@ -6,9 +6,9 @@ using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Utilities;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch]
 internal static class Presentation
@@ -31,7 +31,7 @@ internal static class Presentation
     internal static bool Hidden { get; private set; }
     internal static bool Capturing => Hidden || _paused || _listening;
     internal static string HideKey => _hotkey.ToString();
-    private static string KeyPath => ProjectSettings.GlobalizePath("user://TrainingGround/hide-key.txt");
+    private static string KeyPath => ModFiles.InRoot("hide-key.txt");
 
     internal static void Attach()
     {

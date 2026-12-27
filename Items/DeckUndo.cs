@@ -10,7 +10,7 @@ using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.TestSupport;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal sealed partial class TrainingItems
 {

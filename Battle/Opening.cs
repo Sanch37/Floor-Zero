@@ -5,7 +5,7 @@ using MegaCrit.Sts2.Core.Models.Encounters;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using Formation = System.Collections.Generic.IReadOnlyList<(MegaCrit.Sts2.Core.Models.MonsterModel Monster, string? Slot)>;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // AllPossibleMonsters 还包含召唤物和后续形态，不一定能从 GenerateMonsters 抽到。
 // Slot 指定该形态的原生槽位。Partner 只保留一个必要同伴，其余编队沿用原生初始化。

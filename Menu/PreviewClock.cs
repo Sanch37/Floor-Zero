@@ -1,6 +1,6 @@
 using System;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Positions in the sampled clip, in seconds. Only PreviewClock applies speed.
 internal readonly record struct PreviewTiming(double Start, double Impact, double Second = -1, bool HitsOpponent = false)

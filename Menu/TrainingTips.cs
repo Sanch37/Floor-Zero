@@ -2,9 +2,9 @@ using System;
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.addons.mega_text;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Use the same scene, fonts and automatic sizing as the game's NHoverTipSet.
 // Training dialogs have their own CanvasLayer, above the normal tips container.

@@ -5,7 +5,7 @@ using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Relics;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Only edit counters whose actual trigger state is known. Some relics display
 // the combat turn or count history entries, neither of which belongs to the relic.

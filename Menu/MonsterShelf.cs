@@ -10,10 +10,10 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Bestiary;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Models;
-using static TrainingGround.ArenaUi;
-using Row = TrainingGround.MonsterCatalog.Row;
+using static FloorZero.ArenaUi;
+using Row = FloorZero.MonsterCatalog.Row;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Training controls attach to the book's own rows, including rows added by mods.
 // No nodes or model instances from the preview are ever passed to combat.
@@ -586,7 +586,7 @@ internal sealed partial class MonsterShelf
         }).CallDeferred();
     }
 
-    private static string StarsPath => ProjectSettings.GlobalizePath("user://TrainingGround/monsters.txt");
+    private static string StarsPath => ModFiles.InRoot("monsters.txt");
     private void ReadStars()
     {
         try { if (File.Exists(StarsPath)) _stars.UnionWith(File.ReadAllLines(StarsPath)); }

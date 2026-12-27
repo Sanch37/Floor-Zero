@@ -11,7 +11,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Saves;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch]
 internal static class BestiaryPicker

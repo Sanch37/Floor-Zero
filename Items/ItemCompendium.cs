@@ -20,7 +20,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.RelicCollection;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Unlocks;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // A submenu is cached by the run, so its type alone never authorizes an edit.
 [HarmonyPatch]

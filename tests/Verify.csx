@@ -55,9 +55,9 @@ static class Verify
         using var json = JsonDocument.Parse(File.ReadAllBytes(path));
         var m = json.RootElement;
         string id = mod.Assembly.Name.Name;
-        Check(id == "TrainingGround" && id == m.GetProperty("id").GetString() &&
+        Check(id == "FloorZero" && id == m.GetProperty("id").GetString() &&
             id == Path.GetFileNameWithoutExtension(path) && mod.Name == id + ".dll",
-            "DLL, assembly and manifest IDs must match TrainingGround");
+            "DLL, assembly and manifest IDs must match FloorZero");
         Check(!string.IsNullOrWhiteSpace(m.GetProperty("name").GetString()), "Missing mod name");
         Check(m.GetProperty("has_dll").GetBoolean() && !m.GetProperty("has_pck").GetBoolean() &&
             m.GetProperty("dependencies").GetArrayLength() == 0, "Expected a standalone DLL-only mod");
@@ -78,14 +78,14 @@ static class Verify
         var init = entry.Methods.Single(p => p.Name == name);
         Check(init.IsStatic && !init.HasParameters && init.ReturnType.FullName == "System.Void",
             "Initializer must be a parameterless static void method");
-        var setup = mod.GetType("TrainingGround.PatchSetup");
+        var setup = mod.GetType("FloorZero.PatchSetup");
         Check(Calls(init).Any(c => Key(c) == "PatchSetup.EnsureMenu") &&
             !Calls(init).Any(c => c.Name is "PatchAll" or "EnsureInput" or "EnsureTraining"),
             "Initializer should only install the menu entry");
         Check(Calls(setup.Methods.Single(m => m.Name == "Install")).Any(c => Key(c) == "Harmony.UnpatchAll"),
             "Missing rollback on patch failure");
         foreach (var dialog in new[] { "StartMenu", "SettingsWindow" })
-            Check(Calls(mod.GetType("TrainingGround." + dialog).Methods.Single(m => m.Name == "Open"))
+            Check(Calls(mod.GetType("FloorZero." + dialog).Methods.Single(m => m.Name == "Open"))
                 .Any(c => Key(c) == "PatchSetup.EnsureInput"), dialog + " must enable input isolation before opening");
         Console.WriteLine($"{id} {version}, initializer {Key(init)}");
     }
@@ -208,7 +208,7 @@ static class Verify
                         $"Missing replacement Task in {Key(hook)}");
             }
         }
-        var arena = mod.GetType("TrainingGround.Arena");
+        var arena = mod.GetType("FloorZero.Arena");
         foreach (string target in new[] { "NCombatUi.OnCombatWon", "SaveManager.UpdateProgressAfterCombatWon" })
             Check(hooks.Any(p => Key(p.Target) == target && Has(p.Hook, Prefix) &&
                 p.Hook.Parameters.Any(a => a.ParameterType.Name == "CombatRoom") &&
@@ -257,8 +257,8 @@ static class Verify
             setup.IndexOf("MonsterAppearance.BeginFight") > setup.IndexOf("BattleRules.Enter") &&
             Calls(release).Any(c => Key(c) == "MonsterAppearance.Clear"),
             "Activate individual appearance editing after each room loads, and clear it on exit");
-        Check(mod.GetType("TrainingGround.Capture") == null, "No screenshot probe in the release");
-        var effects = mod.GetType("TrainingGround.Behaviors").NestedTypes.Single(t => t.Name == "PreviewEffects");
+        Check(mod.GetType("FloorZero.Capture") == null, "No screenshot probe in the release");
+        var effects = mod.GetType("FloorZero.Behaviors").NestedTypes.Single(t => t.Name == "PreviewEffects");
         var effectCalls = effects.Methods.Where(m => m.HasBody).SelectMany(Calls).Select(Key).ToList();
         Check(effectCalls.Contains("PreviewWindow.Crossed") && effectCalls.Contains("SfxCmd.Play") &&
             effectCalls.Contains("NHitSparkVfx.Create") && effectCalls.Contains("VfxCmd.PlayNonCombatVfx"),
@@ -266,13 +266,13 @@ static class Verify
         Check(!effectCalls.Any(k => k.StartsWith("CreatureCmd.") || k.StartsWith("DamageCmd.") ||
             k.StartsWith("PowerCmd.") || k == "MonsterModel.PerformMove" || k == "AttackCommand.Execute"),
             "Action preview must not run combat commands");
-        var player = mod.GetType("TrainingGround.Behaviors").NestedTypes.Single(t => t.Name == "PreviewPlayer");
+        var player = mod.GetType("FloorZero.Behaviors").NestedTypes.Single(t => t.Name == "PreviewPlayer");
         var choose = Calls(player.Methods.Single(m => m.Name == "SelectTarget")).Select(Key).ToList();
         Check(choose.Contains("PreviewEffects.Retarget") && !choose.Contains("PreviewPlayer.Start") &&
             !choose.Contains("PreviewClock.Replay"), "Switching opponents must keep the animation position");
         Check(Calls(player.Methods.Single(m => m.Name == "Progress")).Select(Key).First() == "Presentation.get_Hidden",
             "Hidden transport skips all caption and slider updates");
-        var shelf = mod.GetType("TrainingGround.MonsterShelf");
+        var shelf = mod.GetType("FloorZero.MonsterShelf");
         var bind = Calls(shelf.Methods.Single(m => m.Name == "BindNativeRows")).Select(Key).ToList();
         Check(bind.Contains("MonsterShelf.AddSection") && bind.Contains("MonsterShelf.AddRow") &&
             !bind.Contains("Control.AddThemeFontSizeOverride") && !bind.Contains("Control.set_Scale"),
@@ -295,8 +295,8 @@ static class Verify
     static void CheckItemCompendium(ModuleDefinition mod, ModuleDefinition game,
         List<(MethodDefinition Hook, MethodDefinition Target)> hooks)
     {
-        var ui = mod.GetType("TrainingGround.ItemsUi");
-        var picker = mod.GetType("TrainingGround.ItemCompendium");
+        var ui = mod.GetType("FloorZero.ItemsUi");
+        var picker = mod.GetType("FloorZero.ItemCompendium");
         var visit = picker.NestedTypes.Single(t => t.Name == "Visit");
         MethodDefinition Method(TypeDefinition type, string name) => type.Methods.Single(m => m.Name == name);
         var entry = Calls(Method(ui, "Open")).Select(Key).ToList();
@@ -310,17 +310,17 @@ static class Verify
             Check(busy.Contains(module + ".get_Busy"), "Missing shared edit lock for " + module);
         }
         Check(!ui.Methods.Any(m => m.Name == "Manage"), "Old item management screen still reachable");
-        var input = mod.GetType("TrainingGround.InputHooks");
+        var input = mod.GetType("FloorZero.InputHooks");
         var rightClick = Calls(Method(input, "HandleTrainingInput")).Select(Key).ToList();
         Check(rightClick.Contains("RelicMenu.RightClick") && rightClick.IndexOf("Arena.get_Active") >= 0 &&
             rightClick.IndexOf("Arena.get_Active") < rightClick.IndexOf("RelicMenu.RightClick") &&
             rightClick.IndexOf("RelicMenu.RightClick") < rightClick.IndexOf("ArenaInput.RightClick"),
             "Training relic interaction must be scoped and precede skin selection");
-        var relic = mod.GetType("TrainingGround.RelicMenu");
+        var relic = mod.GetType("FloorZero.RelicMenu");
         var allowed = Calls(Method(relic,"CanDiscard")).Select(Key).ToHashSet();
         Check(allowed.Contains("TrainingItems.get_CanEdit") && allowed.Contains("NRelicInventoryHolder.get_Inventory")
             && allowed.Contains("Player.get_Relics"), "Discard must validate the live player's inventory");
-        var deck = mod.GetType("TrainingGround.DeckEditing");
+        var deck = mod.GetType("FloorZero.DeckEditing");
         var deckVisit = deck.NestedTypes.Single(t=>t.Name=="Visit");
         Check(hooks.Any(h=>h.Hook.DeclaringType==deck && Key(h.Target)=="NDeckViewScreen.ShowScreen" && Has(h.Hook,Postfix)),
             "Native deck must mount its training controls on open");
@@ -337,7 +337,7 @@ static class Verify
         var captions = Method(deckVisit,"Mount").Body.Instructions.Select(i=>i.Operand as string).ToList();
         string[] actions = ["升级卡牌", "我已神话", "降级卡牌", "卡牌附魔", "复制卡牌", "删除卡牌", "重置卡组"];
         Check(captions.Where(c => actions.Contains(c)).SequenceEqual(actions), "Deck action order and labels");
-        Check(Calls(Method(mod.GetType("TrainingGround.ArenaUi"), "HandleEscape")).Any(m => Key(m) == "DeckEditing.ClosePicker"),
+        Check(Calls(Method(mod.GetType("FloorZero.ArenaUi"), "HandleEscape")).Any(m => Key(m) == "DeckEditing.ClosePicker"),
             "Esc closes the enchantment picker before leaving deck edit mode");
         var edit = deckVisit.NestedTypes.Single(t => t.Name.StartsWith("<Edit>d__"));
         var editCalls = Calls(Method(edit, "MoveNext")).Select(Key).ToHashSet();
@@ -375,7 +375,7 @@ static class Verify
         Check(detach.Contains("ExceptWith") && detach.Contains("remove_SubmenuClosed") &&
             detach.Contains("remove_Changed"), "Catalog must restore discovery and release callbacks");
 
-        var items = mod.GetType("TrainingGround.TrainingItems");
+        var items = mod.GetType("FloorZero.TrainingItems");
         List<string> ItemCalls(string name) => Calls(Method(items.NestedTypes.Single(t =>
             t.Name.StartsWith("<" + name + ">d__")), "MoveNext")).Select(m => m.Name).ToList();
         var giveCalls = ItemCalls("AddCard");
@@ -390,7 +390,7 @@ static class Verify
 
     static void CheckHudLayers(ModuleDefinition mod)
     {
-        var ui = mod.GetType("TrainingGround.ArenaUi");
+        var ui = mod.GetType("FloorZero.ArenaUi");
         var attach = Calls(ui.Methods.Single(m => m.Name == "Attach")).Select(Key).ToList();
         Check(attach.Contains("NGame.get_RootSceneContainer") && attach.Contains("Node.AddSibling"),
             "Persistent HUD must share the native game canvas below hover tips");
@@ -404,16 +404,16 @@ static class Verify
             "Item management should be on the native deck screen and relic bar");
         foreach (var title in new[]{"怪物调整", "镜头特效", "训练预设"})
             Check(drawer.Body.Instructions.Any(i => i.Operand is string s && s == title), "Missing tool " + title);
-        var stage = mod.GetType("TrainingGround.StageView");
+        var stage = mod.GetType("FloorZero.StageView");
         var release = Calls(stage.Methods.Single(m => m.Name == "ReleaseRoom")).Select(Key).ToList();
         Check(release.Contains("SceneTree.remove_NodeAdded") && release.Contains("SceneTree.remove_NodeRemoved") &&
             release.Contains("StageView.Recenter") && release.Contains("StageView.Restore"),
             "Camera and view filters must be reversible and detach their node listeners");
         Check(Calls(ui.Methods.Single(m => m.Name == "ActionButton")).Any(m => Key(m) == "TrainingTips.Attach") &&
-            mod.GetType("TrainingGround.TrainingTips").Methods.Single(m => m.Name == "Tick").Body.Instructions
+            mod.GetType("FloorZero.TrainingTips").Methods.Single(m => m.Name == "Tick").Body.Instructions
                 .Any(i => i.Operand is string s && s == "res://scenes/ui/hover_tip.tscn"),
             "Training buttons use the native hover tip scene");
-        var keys = mod.GetType("TrainingGround.CombatShortcuts").NestedTypes.Single(t => t.Name == "Controls");
+        var keys = mod.GetType("FloorZero.CombatShortcuts").NestedTypes.Single(t => t.Name == "Controls");
         var mount = Calls(keys.Methods.Single(m => m.Name == ".ctor")).Select(Key).ToList();
         Check(mount.Contains("NCombatUi.get_CardPreviewContainer") && mount.Contains("Node.MoveChild") &&
             !mount.Contains("ArenaUi.get_Root"), "Resource and draw controls must draw below hand previews");
@@ -427,7 +427,7 @@ static class Verify
             Check(input.Contains(guard) && !render.Contains(guard), "Transient action locks must gate input only: " + guard);
         Check(!Calls(ui.Methods.Single(m => m.Name == "Tick")).Any(m => Key(m) == "Arena.get_Editing"),
             "Transient actions should not dim the drawer");
-        var arrows = mod.GetType("TrainingGround.ArenaInput").Methods.Single(m => m.Name == "Tick");
+        var arrows = mod.GetType("FloorZero.ArenaInput").Methods.Single(m => m.Name == "Tick");
         Check(Calls(arrows).Count(m => Key(m) == "Arena.get_Editing") <= 1,
             "Keep the portrait and boss markers visible during HP changes");
         Console.WriteLine("Checked toolbar, shortcut stability and combat UI layers");
@@ -435,7 +435,7 @@ static class Verify
 
     static void CheckMenuMusic(ModuleDefinition mod)
     {
-        var arena = mod.GetType("TrainingGround.Arena");
+        var arena = mod.GetType("FloorZero.Arena");
         List<string> AsyncCalls(string name) => Calls(arena.NestedTypes
             .Single(t => t.Name.StartsWith("<" + name + ">d__"))
             .Methods.Single(m => m.Name == "MoveNext")).Select(Key).ToList();
@@ -458,8 +458,8 @@ static class Verify
     static void CheckAppearanceBridge(ModuleDefinition mod, string? path)
     {
         Check(!mod.AssemblyReferences.Any(a => a.Name == "Gurio.SkinChanger"),
-            "TrainingGround must load independently of Skin Changer");
-        var type = mod.GetType("TrainingGround.SkinBridge");
+            "FloorZero must load independently of Skin Changer");
+        var type = mod.GetType("FloorZero.SkinBridge");
         var close = type.Methods.Single(m => m.Name == "CloseToBattle");
         var clear = type.Methods.Single(m => m.Name == "ClearBackdropIfIdle");
         var session = type.NestedTypes.Single(t => t.Name == "Session");
@@ -483,7 +483,7 @@ static class Verify
         if (path == null) return;
         using var skin = ModuleDefinition.ReadModule(path);
         Check(skin.Assembly.Name.Name == "Gurio.SkinChanger", "Skin Changer assembly name");
-        var appearance = mod.GetType("TrainingGround.MonsterAppearance");
+        var appearance = mod.GetType("FloorZero.MonsterAppearance");
         Check(Calls(type.Methods.Single(m => m.Name == "EnableCompatibility")).Any(c => Key(c) == "MonsterAppearance.Prepare") &&
             !Calls(type.Methods.Single(m => m.Name == "Open")).Any(c => Key(c) == "MonsterAppearance.Prepare"),
             "The native pause menu must work before the first training shortcut");
@@ -558,7 +558,7 @@ static class Verify
             Check(calls.Contains("Arena.get_Busy") && calls.Contains("BattleRules.UsesTrainingBackground"),
                 "Skin background preference only deferred during automatic training room entry");
         }
-        var skinReader = mod.GetType("TrainingGround.MonsterSkins");
+        var skinReader = mod.GetType("FloorZero.MonsterSkins");
         strings.UnionWith(skinReader.NestedTypes.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Where(i => i.OpCode.Code == Code.Ldstr)
             .Select(i => (string)i.Operand));
@@ -586,7 +586,7 @@ static class Verify
     {
         Check(!mod.AssemblyReferences.Any(a => a.Name == "BaseLib" || a.Name.StartsWith("STS2-RitsuLib")),
             "Optional resource libraries must not become load-time dependencies");
-        var bridge = mod.GetType("TrainingGround.ExtraResource");
+        var bridge = mod.GetType("FloorZero.ExtraResource");
         var strings = bridge.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
             .Where(i => i.OpCode.Code == Code.Ldstr).Select(i => (string)i.Operand).ToHashSet();
         void Counter(ModuleDefinition lib, string name, string owner, string data)
@@ -703,7 +703,7 @@ static class Verify
                 $"Unpaired __state in {Key(hook)}");
         Check(hooks.Any(p => p.Hook.DeclaringType.Name == "MainMenuEntry" &&
             Key(p.Target) == "NMainMenu._Ready"), "Missing main menu hook");
-        var insert = mod.GetType("TrainingGround.MainMenuEntry").Methods.Single(m => m.Name == "AddEntry");
+        var insert = mod.GetType("FloorZero.MainMenuEntry").Methods.Single(m => m.Name == "AddEntry");
         var translate = insert.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
             .FirstOrDefault(m => m.Name.Contains("<AddEntry>g__Translate"))?.Resolve();
         Check(translate != null && translate.Body.Instructions.Any(i => i.OpCode.Code == Code.Ldstr && (string)i.Operand == "第零层") &&

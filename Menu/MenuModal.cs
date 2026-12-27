@@ -1,7 +1,7 @@
 using Godot;
 using MegaCrit.Sts2.Core.ControllerInput;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // The opening setup can itself open Preferences. Only the front dialog may
 // receive focus, including when the player navigates past a panel edge.

@@ -8,7 +8,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using static Godot.Control;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class ArenaUi
 {
@@ -41,7 +41,7 @@ internal static class ArenaUi
         if (GodotObject.IsInstanceValid(_layer)) Detach();
         _tree = (SceneTree)Engine.GetMainLoop();
         var game = NGame.Instance!;
-        _layer = new CanvasLayer { Name = "TrainingGround", Layer = 80, ProcessMode = Node.ProcessModeEnum.Always };
+        _layer = new CanvasLayer { Name = "FloorZero", Layer = 80, ProcessMode = Node.ProcessModeEnum.Always };
         game.AddChild(_layer);
         Root = new Control { Theme = ArenaStyle.CreateTheme(), Name = "TrainingUi", MouseFilter = MouseFilterEnum.Ignore };
         _layer.AddChild(Root);

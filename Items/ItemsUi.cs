@@ -1,4 +1,4 @@
-namespace TrainingGround;
+namespace FloorZero;
 
 // Adding an item uses the compendium. Edits belong to the deck screen and
 // relic bar, sharing the same combat lock so a room transition cannot race them.

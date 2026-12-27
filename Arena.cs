@@ -23,23 +23,23 @@ using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
 using MegaCrit.Sts2.Core.Saves.Validation;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [ModInitializer(nameof(Initialize))]
 public static class Plugin
 {
-    internal static readonly MegaCrit.Sts2.Core.Logging.Logger Log = new("TrainingGround", LogType.Generic);
+    internal static readonly MegaCrit.Sts2.Core.Logging.Logger Log = new("FloorZero", LogType.Generic);
     public static void Initialize()
     {
         try
         {
             Diagnostics.Attach();
             PatchSetup.EnsureMenu();
-            Log.Info($"TrainingGround {typeof(Plugin).Assembly.GetName().Version?.ToString(3)} ready");
+            Log.Info($"FloorZero {typeof(Plugin).Assembly.GetName().Version?.ToString(3)} ready");
         }
         catch (Exception e)
         {
-            Log.Error("TrainingGround disabled: " + e);
+            Log.Error("FloorZero disabled: " + e);
         }
     }
 }

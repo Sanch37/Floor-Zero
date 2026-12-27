@@ -15,7 +15,7 @@ using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using Formation = System.Collections.Generic.IReadOnlyList<(MegaCrit.Sts2.Core.Models.MonsterModel Monster, string? Slot)>;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch]
 internal static partial class BattleRules

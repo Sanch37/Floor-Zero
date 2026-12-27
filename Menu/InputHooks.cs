@@ -3,7 +3,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch]
 [HarmonyPatchCategory("Input")]

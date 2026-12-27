@@ -13,7 +13,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu;
 using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Diagnostics
 {

@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.Entities.Ascension;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class MonsterPreviewTiming
 {

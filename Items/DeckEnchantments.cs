@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Enchantments;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal sealed partial class TrainingItems
 {

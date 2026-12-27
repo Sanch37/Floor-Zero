@@ -5,9 +5,9 @@ using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
-using Tool = TrainingGround.PlayerTools.Tool;
+using Tool = FloorZero.PlayerTools.Tool;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Bind switches to the actual combat state. A room change creates a fresh state
 // even when the same Player and its deck are retained.
@@ -55,7 +55,7 @@ internal static class ResourceRules
 
     // Force the hand to recheck playability even if the numeric balance is unchanged.
     internal static void NotifyChanged() =>
-        Refresh?.Invoke(CombatManager.Instance.StateTracker, ["TrainingGround"]);
+        Refresh?.Invoke(CombatManager.Instance.StateTracker, ["FloorZero"]);
 
     // Preserve the game's exact costs, X values, history and payment hooks. Only
     // waive the matching shortage and the debit for the chosen combatant.

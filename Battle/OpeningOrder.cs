@@ -11,7 +11,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Live choices refer to physical deck cards, not IDs or positions in a sorted grid.
 // Only the serialized boundary needs indices. Generated combat cards have no slot.

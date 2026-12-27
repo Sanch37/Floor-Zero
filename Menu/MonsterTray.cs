@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
-using Row = TrainingGround.MonsterCatalog.Row;
-using static TrainingGround.ArenaUi;
+using Row = FloorZero.MonsterCatalog.Row;
+using static FloorZero.ArenaUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal sealed partial class MonsterShelf
 {

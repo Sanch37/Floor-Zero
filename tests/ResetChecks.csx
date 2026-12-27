@@ -17,7 +17,7 @@ internal static partial class Program
 {
     static void ResetChecks(Assembly mod, Player player)
     {
-        var owner = mod.GetType("TrainingGround.Arena", true)!.GetField("_owner", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var owner = mod.GetType("FloorZero.Arena", true)!.GetField("_owner", BindingFlags.Static | BindingFlags.NonPublic)!;
         var previous = owner.GetValue(null);
         var badges = typeof(ModelDb).GetField("_badges", BindingFlags.NonPublic | BindingFlags.Static)!;
         var previousBadges = badges.GetValue(null);
@@ -58,7 +58,7 @@ internal static partial class Program
             var slots = p.MaxPotionCount;
             owner.SetValue(null, p);
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
-            var type = mod.GetType("TrainingGround.TrainingItems", true)!;
+            var type = mod.GetType("FloorZero.TrainingItems", true)!;
             var items = Activator.CreateInstance(type, flags, null, [p, battle], null)!;
             void Reset() => type.GetMethod("ResetDeck", flags)!.Invoke(items, null);
 

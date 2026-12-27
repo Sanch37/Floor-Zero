@@ -1,6 +1,6 @@
 using Godot;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Behaviors
 {

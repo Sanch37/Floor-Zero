@@ -8,10 +8,10 @@ using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext;
-using static TrainingGround.ArenaUi;
-using Tool = TrainingGround.PlayerTools.Tool;
+using static FloorZero.ArenaUi;
+using Tool = FloorZero.PlayerTools.Tool;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class CombatShortcuts
 {

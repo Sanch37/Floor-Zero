@@ -5,13 +5,13 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.Fonts;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch(typeof(NMainMenu), nameof(NMainMenu._Ready))]
 [HarmonyPatchCategory("Menu")]
 internal static class MainMenuEntry
 {
-    private const string ButtonName = "TrainingGroundButton";
+    private const string ButtonName = "FloorZeroButton";
 
     // Insert before the menu connects its focus arrows to all native text buttons.
     [HarmonyPrefix]

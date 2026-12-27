@@ -3,7 +3,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // TotalFloor is normally computed from the history. Keep the real room list,
 // map coordinates and ActFloor intact, including when a training run is replaced.

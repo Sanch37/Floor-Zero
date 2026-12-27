@@ -4,7 +4,7 @@ using System.Linq;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Compare the two stored inventories directly. Constructing players would
 // initialize relics and would also involve the current run's difficulty.

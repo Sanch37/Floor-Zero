@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Presets
 {

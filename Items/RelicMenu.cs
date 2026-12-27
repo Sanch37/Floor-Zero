@@ -14,7 +14,7 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.addons.mega_text;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static class RelicMenu
 {

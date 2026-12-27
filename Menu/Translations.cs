@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Lang
 {

@@ -6,7 +6,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Store switches, never live balances, combat objects or a paused/hidden UI.
 internal static class TrainingPreferences
@@ -28,7 +28,7 @@ internal static class TrainingPreferences
 
     private static Options _options = new();
     private static bool _pending;
-    private static string FileName => ProjectSettings.GlobalizePath("user://TrainingGround/preferences.json");
+    private static string FileName => ModFiles.InRoot("preferences.json");
     internal static bool Enabled => _options.Enabled;
     internal static string? FixedSeed
     {

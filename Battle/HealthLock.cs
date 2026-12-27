@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.ValueProps;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 /// <summary>只保护当前训练战斗中的玩家和敌方。友方召唤物仍走原有的承伤与复活逻辑。</summary>
 [HarmonyPatch]

@@ -16,7 +16,7 @@ internal static partial class Program
     {
         const BindingFlags stat = BindingFlags.NonPublic | BindingFlags.Static;
         const BindingFlags inst = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
-        var type = mod.GetType("TrainingGround.TrainingItems", true)!;
+        var type = mod.GetType("FloorZero.TrainingItems", true)!;
         var battle = player.Creature.CombatState!;
         var editor = Activator.CreateInstance(type, inst, null, [player, battle], null)!;
         var pcs = player.PlayerCombatState!;

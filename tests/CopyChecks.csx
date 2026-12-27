@@ -18,7 +18,7 @@ internal static partial class Program
         var battle = player.Creature.CombatState!;
         var pcs = player.PlayerCombatState!;
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-        var type = mod.GetType("TrainingGround.TrainingItems", true)!;
+        var type = mod.GetType("FloorZero.TrainingItems", true)!;
         var editor = Activator.CreateInstance(type, flags, null, [player, battle], null)!;
         void Edit(string method, params object[] args) =>
             ((Task<string>)type.GetMethod(method, flags)!.Invoke(editor, args)!).GetAwaiter().GetResult();

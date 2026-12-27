@@ -15,7 +15,7 @@ using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Managers;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 [HarmonyPatch]
 internal static class TrainingHooks

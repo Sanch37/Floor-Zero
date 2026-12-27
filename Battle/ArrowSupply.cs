@@ -5,7 +5,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.FoolArrows;
 using MegaCrit.Sts2.Core.Entities.Players;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Real shots remain attached to the enemy until vanilla dislodges them. Reserve
 // only arrows put aside via the minus key, never an arrow already in a target.

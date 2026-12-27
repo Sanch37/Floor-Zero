@@ -3,7 +3,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Localization.Fonts;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Load the game's UI resources through Godot so texture replacements and the
 // installed language fonts are respected. No game art is shipped with the mod.

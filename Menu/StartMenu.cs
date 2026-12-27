@@ -6,11 +6,11 @@ using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
-using static TrainingGround.ArenaUi;
-using static TrainingGround.Presets;
-using static TrainingGround.SelectionUi;
+using static FloorZero.ArenaUi;
+using static FloorZero.Presets;
+using static FloorZero.SelectionUi;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // The main menu has no NRun. Keep its nodes and input lifetime separate from
 // the combat HUD, without going through the game's Continue or campaign saves.

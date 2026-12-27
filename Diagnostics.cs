@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Nodes;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Diagnostics
 {
@@ -61,7 +61,7 @@ internal static partial class Diagnostics
                 type.Assembly != typeof(Diagnostics).Assembly) continue;
             return type.Name + "." + method.Name;
         }
-        return "TrainingGround";
+        return "FloorZero";
     }
 
     private static string Category(string message)
@@ -100,7 +100,7 @@ internal static partial class Diagnostics
         catch (Exception) { /* Missing version metadata does not prevent export. */ }
         try
         {
-            var folder = ProjectSettings.GlobalizePath("user://TrainingGround/diagnostics");
+            var folder = ModFiles.InRoot("diagnostics");
             return Write(folder, version, game, Check());
         }
         catch (UnauthorizedAccessException) { throw new InvalidOperationException(Lang.Text("无法写入诊断目录，请检查文件夹权限")); }

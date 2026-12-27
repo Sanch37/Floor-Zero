@@ -8,7 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Optional resource adapters. The panel and the HUD share the same live balance and refill target.
 internal sealed class ExtraResource

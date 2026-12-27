@@ -16,8 +16,8 @@ internal static partial class Program
     static void TrainingResultChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var arena = mod.GetType("TrainingGround.Arena", true)!;
-        var hooks = mod.GetType("TrainingGround.TrainingHooks", true)!;
+        var arena = mod.GetType("FloorZero.Arena", true)!;
+        var hooks = mod.GetType("FloorZero.TrainingHooks", true)!;
         var active = arena.GetField("_originalProgress", flags)!;
         var owner = arena.GetField("_owner", flags)!;
         var marked = (ConditionalWeakTable<RunState, object>)arena.GetField("TrainingRuns", flags)!.GetValue(null)!;
@@ -113,7 +113,7 @@ internal static partial class Program
     static void BackgroundFailureChecks(Assembly mod)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var skin = mod.GetType("TrainingGround.SkinBridge", true)!;
+        var skin = mod.GetType("FloorZero.SkinBridge", true)!;
         var provider = skin.GetField("_provider", flags)!;
         var refresh = skin.GetField("_refreshBackground", flags)!;
         var render = skin.GetField("_renderReady", flags)!;

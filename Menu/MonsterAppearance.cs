@@ -7,7 +7,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 // Keep Skin Changer's actual group for the catalog and workshop, but never
 // use the monster species as the identity of a combatant being edited.
@@ -51,7 +51,7 @@ internal static class MonsterAppearance
     internal static void Prepare(Assembly mod)
     {
         if (_ready) return;
-        var patches = new Harmony("local.TrainingGround.MonsterAppearance");
+        var patches = new Harmony("local.FloorZero.MonsterAppearance");
         try
         {
             var group = mod.GetType("STS2SkinChanger.Catalog.SkinGroup", true)!;
@@ -95,7 +95,7 @@ internal static class MonsterAppearance
 
     private static void EnableChoices(Assembly mod)
     {
-        var patches = new Harmony("local.TrainingGround.MonsterChoices");
+        var patches = new Harmony("local.FloorZero.MonsterChoices");
         try
         {
             var screen = mod.GetType("STS2SkinChanger.Ui.CharacterAppearanceScreen", true)!;
@@ -164,7 +164,7 @@ internal static class MonsterAppearance
                 .GetMethod("ResolveBehaviorProviderId", Access | BindingFlags.Static, null, [typeof(string)], null)!
                 .CreateDelegate<Func<string, string?>>();
             var hook = typeof(MonsterAppearance).GetMethod(nameof(Ownership), Access | BindingFlags.Static)!;
-            new Harmony("local.TrainingGround.MonsterProvider").Patch(resolve,
+            new Harmony("local.FloorZero.MonsterProvider").Patch(resolve,
                 postfix: new HarmonyMethod(hook.MakeGenericMethod(ownership)));
         }
         catch (Exception e) { Plugin.Log.Warn("怪物动态外观接口不可用 " + e.GetBaseException().Message); }

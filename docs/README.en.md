@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Before you climb the first floor, take a moment on Floor Zero.</strong></p>
 
-[Download v1.0.0](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3864169234) (available once public) · [中文说明](../README.md) · [Report an issue](https://github.com/Sanch37/Floor-Zero/issues)
+[Download v1.0.0](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip) · [中文说明](../README.md) · [Report an issue](https://github.com/Sanch37/Floor-Zero/issues)
 
 Floor Zero is a practice room for *Slay the Spire 2*. Preview skins, animations and effects, test builds and assemble custom encounters without giving up your current run.
 
@@ -27,7 +27,7 @@ No objectives to complete. No enemies you have to defeat.
 > **Game compatibility**　Floor Zero was built and tested offline with Slay the Spire 2 v0.115.0 on the Beta branch (public-beta) for Windows x64. Compatibility with the stable branch (public) is unverified.
 
 1. Download [Floor-Zero-1.0.0.zip](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip) and close the game.
-2. Extract the `TrainingGround` folder into the game's `mods` directory. Both `TrainingGround.dll` and `TrainingGround.json` should be directly inside `mods/TrainingGround/`. Use either the manual copy or the Workshop subscription.
+2. Extract the `FloorZero` folder into the game's `mods` directory. Both `FloorZero.dll` and `FloorZero.json` should be directly inside `mods/FloorZero/`. Use either the manual copy or the Workshop subscription. If you installed an early build, move `mods/TrainingGround` out of the game before starting. Floor Zero copies previous settings, builds, presets, hotkeys and monster favorites on first use, preserving the originals and any existing new files. The mod ID changed, so check the enabled state and load order.
 3. Enable the mod and restart the game. Left-click **Floor Zero** on the main menu to enter. Right-click it to set your starting character, difficulty, opponents and build.
 
 No other mods are required. The interface follows the game language and supports Simplified Chinese, Traditional Chinese and English.

@@ -8,7 +8,6 @@
 
 <p align="center">
   <a href="https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip">下载 v1.0.0</a> ·
-  <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864169234">Steam 创意工坊（公开后可访问）</a> ·
   <a href="docs/README.en.md">English</a> ·
   <a href="https://github.com/Sanch37/Floor-Zero/issues">问题反馈</a>
 </p>
@@ -44,10 +43,10 @@
 > **游戏版本**　基于《杀戮尖塔 2》Beta 分支（public-beta）v0.115.0 构建并通过离线测试。正式分支（public）兼容性尚未验证。
 
 1. 下载 [Floor-Zero-1.0.0.zip](https://github.com/Sanch37/Floor-Zero/releases/download/v1.0.0/Floor-Zero-1.0.0.zip)。[发布页](https://github.com/Sanch37/Floor-Zero/releases/tag/v1.0.0) 提供校验值和更新说明。GitHub 自动生成的 `Source code` 用于编译。
-2. 退出游戏。在 Steam 中右键《杀戮尖塔 2》，选择「管理 → 浏览本地文件」。将压缩包中的 `TrainingGround` 文件夹解压到游戏的 `mods` 目录。
-3. 确认 `mods/TrainingGround/` 下直接包含 `TrainingGround.dll` 和 `TrainingGround.json`。更新旧版时，替换这两个文件即可。
+2. 退出游戏。在 Steam 中右键《杀戮尖塔 2》，选择「管理 → 浏览本地文件」。将压缩包中的 `FloorZero` 文件夹解压到游戏的 `mods` 目录。
+3. 确认 `mods/FloorZero/` 下直接包含 `FloorZero.dll` 和 `FloorZero.json`。如果装过早期测试版，请先把旧的 `mods/TrainingGround` 文件夹移出游戏目录，避免重复加载。首次使用时会自动复制旧版的开场设置、构筑、预设、偏好、快捷键和怪物收藏，保留原文件及新版已有数据。模组 ID 已变更，请在模组配置中检查启用状态和排序。
 
-核心功能无需前置模组。换装功能需要 [Skin Changer](https://steamcommunity.com/sharedfiles/filedetails/?id=3787302680)。如果改用工坊订阅，请将手动安装的 `TrainingGround` 文件夹移出 `mods`，只保留一份。
+核心功能无需前置模组。换装功能需要 [Skin Changer](https://steamcommunity.com/sharedfiles/filedetails/?id=3787302680)。如果改用工坊订阅，请将手动安装的 `FloorZero` 文件夹移出 `mods`，只保留一份。
 
 ## 进入训练场
 
@@ -68,9 +67,9 @@
 
 「重新检测」会检查当前已加载的 Skin Changer 换肤、背景、模型调整、外观筛选接口，以及 BaseLib 和 RitsuLib 的特殊资源接口。缺少可选模组时会显示未加载。部分接口发生变化时会列出受影响的功能。检测结果只代表接口是否匹配，具体外观和角色还取决于对应模组的实现。
 
-「导出故障日志」在 `user://TrainingGround/diagnostics/` 生成 TXT。点击「复制路径」后，可将路径粘贴到文件管理器中打开报告。文件包含版本、接口检测结果和本次启动以来最近 64 组第零层警告或错误摘要，相邻重复项会合并。不会收集整份游戏日志、存档、预设正文或原始报错路径，也不会自动上传。
+「导出故障日志」在 `user://FloorZero/diagnostics/` 生成 TXT。点击「复制路径」后，可将路径粘贴到文件管理器中打开报告。文件包含版本、接口检测结果和本次启动以来最近 64 组第零层警告或错误摘要，相邻重复项会合并。不会收集整份游戏日志、存档、预设正文或原始报错路径，也不会自动上传。
 
-工具栏右上角的「记住设置」默认关闭。开启后会记住双方锁血、不休陀螺、战斗与动作预览倍速、预览特效和音效，以及战场的五类显示开关。无限能量、特殊资源和箭矢按角色分别记录。余额、暂停和整屏隐藏不会保留。关闭记忆后，下次进入使用默认值。文件保存在 `user://TrainingGround/preferences.json`。
+工具栏右上角的「记住设置」默认关闭。开启后会记住双方锁血、不休陀螺、战斗与动作预览倍速、预览特效和音效，以及战场的五类显示开关。无限能量、特殊资源和箭矢按角色分别记录。余额、暂停和整屏隐藏不会保留。关闭记忆后，下次进入使用默认值。文件保存在 `user://FloorZero/preferences.json`。
 
 进入训练场时停止主菜单音乐，由游戏接管战斗音乐。退出后主菜单会恢复音乐，现有音量设置保持不变。
 
@@ -169,7 +168,7 @@
 
 切换角色、对手、难度或构筑前，第零层会暂存当前构筑。若新战斗加载失败，会尝试用原构筑和原对手重新发牌，保留已编辑的牌序、装备、金币和楼层。若原战斗也无法建立，会尝试将构筑另存为「自动恢复」预设。正常换场不会新增文件。
 
-开场设置和两套构筑分别在 `user://TrainingGround/start.json`、`build-a.json` 和 `build-b.json`。不写入游戏的继续游戏存档。
+开场设置和两套构筑分别在 `user://FloorZero/start.json`、`build-a.json` 和 `build-b.json`。不写入游戏的继续游戏存档。
 
 ## 难度和首领支配
 
@@ -196,7 +195,7 @@
 
 点已保存预设旁的「导出」，将以 `FZ1-` 开头的分享码复制到剪贴板。好友复制完整分享码后，打开「训练预设 → 导入分享码」即可另存一份。点「载入」才会切换战斗。分享码不包含玩家联机 ID、解锁进度或随机数状态。分享编队时请确保双方均已安装对应的角色、怪物和物品模组。
 
-预设在 Godot 用户目录 `user://TrainingGround/presets`，Windows 默认路径为 `%APPDATA%\SlayTheSpire2\TrainingGround\presets`。快捷键记录在同级的 `hide-key.txt`。训练预设与游戏正式存档分开。
+预设在 Godot 用户目录 `user://FloorZero/presets`，Windows 默认路径为 `%APPDATA%\SlayTheSpire2\FloorZero\presets`。快捷键记录在同级的 `hide-key.txt`。训练预设与游戏正式存档分开。
 
 ## 在原版界面调整卡牌和遗物
 
@@ -246,7 +245,7 @@
 | 拖动编队头像 | 调整出场顺序。 |
 | 右键编队头像 | 移除这一位。点「清空编队」移除全部并收起底栏。 |
 | 点击「开始训练」 | 以待选编队开始训练，保留当前牌组、遗物和剩余药水。 |
-| Ctrl + 左键怪物 | 加入或移出「我的收藏」。只保存怪物 ID，文件为 `user://TrainingGround/monsters.txt`。 |
+| Ctrl + 左键怪物 | 加入或移出「我的收藏」。只保存怪物 ID，文件为 `user://FloorZero/monsters.txt`。 |
 
 同一场战斗中重新打开图鉴，会恢复筛选、搜索词、目录折叠状态、选中怪物和滚动位置。重新挑战或进入新战斗后，图鉴重新定位到当前对手及所选地图。切换语言时也会重置浏览位置。
 
@@ -308,7 +307,7 @@
 
 训练场创建临时进度副本，并关闭本局存档。额外保护覆盖对局文件、删除请求、进度写入、战绩、回放和成就。退出时恢复原来的进度对象。训练工具仅在训练期间启用。其他模组保持各自原本的功能，独立写入文件的第三方模组不受训练场控制。
 
-核心功能无需前置模组。手动安装时，把含 DLL 和同名 JSON 的 TrainingGround 文件夹放到游戏的 mods 目录。更新时只替换此模组的文件。需要停用时可在模组配置中关闭。
+核心功能无需前置模组。手动安装时，把含 DLL 和同名 JSON 的 FloorZero 文件夹放到游戏的 mods 目录。更新时只替换此模组的文件。需要停用时可在模组配置中关闭。
 
 ## 编译和检查
 
@@ -318,7 +317,7 @@
 .\build.ps1 -GameDir 'D:\Steam\steamapps\common\Slay the Spire 2'
 ```
 
-如果使用本地 Roslyn，则给脚本传入 `-Compiler` 指向 `csc.dll`。编译产物写入 `release/TrainingGround`，不自动覆盖游戏。手动打包时只需其中的 DLL 和同名 JSON。
+如果使用本地 Roslyn，则给脚本传入 `-Compiler` 指向 `csc.dll`。编译产物写入 `release/FloorZero`，不自动覆盖游戏。手动打包时只需其中的 DLL 和同名 JSON。
 
 - `tests/verify.ps1` 接收 `-Compiler` 和 `-Cecil`，校验 DLL 清单、Harmony 补丁、参数和存档隔离。Cecil 路径指向 Mono.Cecil.dll。可额外传入 `-SkinChanger`、`-BaseLib`、`-RitsuLib`，分别指向 Gurio.SkinChanger.dll、BaseLib.dll 和 STS2-RitsuLib.Runtime.dll，核对可选接口。
 - `tests/scenarios.ps1` 接收 `-Compiler` 和可选的 `-Dotnet9`，在独立的 .NET 9 进程中加载游戏程序集，注册补丁并使用内存对象检验锁血、数值输入、物品列表、图鉴与怪物编队、初始装备和存档拦截。传入可选参数 `-Things` 指向创意工坊的 `STS2_Things.dll`，还会在单独进程中读取该模组内置的 v115.0 实现，检查混合怪物列表、编队成员和槽位。编队测试也覆盖重复怪物、大型首领混搭、依赖同伴隔离、队列顺序、分享码兼容及多排布局计算。

@@ -9,16 +9,16 @@ using MegaCrit.Sts2.Core.Models.Dread;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
-using static TrainingGround.ArenaUi;
+using static FloorZero.ArenaUi;
 using Path = System.IO.Path;
 
-namespace TrainingGround;
+namespace FloorZero;
 
 internal static partial class Presets
 {
     // Keep short slots separate from named presets. A saved start contains a
     // copy so replacing a slot or deleting a preset never silently changes it.
-    private static string Storage => ProjectSettings.GlobalizePath("user://TrainingGround");
+    private static string Storage => ModFiles.Root;
     private static string Slot(bool second) => Path.Combine(Storage, second ? "build-b.json" : "build-a.json");
     internal static string StartFile => Path.Combine(Storage, "start.json");
     private const int DefaultLevel = 10;
